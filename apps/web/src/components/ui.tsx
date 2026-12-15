@@ -16,7 +16,7 @@ export function Card({ className, children, ...rest }: HTMLMotionProps<"div">) {
       initial={{ opacity: 0, y: 12, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={spring}
-      className={cx("glass rounded-[var(--radius-ios)] p-5 shadow-2xl shadow-black/40", className as string)}
+      className={cx("glass rounded-card p-5", className as string)}
       {...rest}
     >
       {children}
@@ -24,13 +24,15 @@ export function Card({ className, children, ...rest }: HTMLMotionProps<"div">) {
   );
 }
 
-type Tone = "blue" | "green" | "orange" | "red" | "gray";
+type Tone = "blue" | "accent" | "green" | "orange" | "red" | "gray";
+/** blue = tombol utama (CTA) sesuai tema; accent = warna aksen tema. */
 const toneBg: Record<Tone, string> = {
-  blue: "bg-ios-blue text-white",
-  green: "bg-ios-green text-black",
-  orange: "bg-ios-orange text-black",
-  red: "bg-ios-red text-white",
-  gray: "bg-white/10 text-ink",
+  blue: "btn-cta",
+  accent: "bg-accent text-white",
+  green: "bg-good text-black",
+  orange: "bg-warn text-black",
+  red: "bg-bad text-white",
+  gray: "glass text-ink",
 };
 
 export const Button = forwardRef<HTMLButtonElement, HTMLMotionProps<"button"> & { tone?: Tone; loading?: boolean; size?: "md" | "lg" | "sm" }>(
@@ -44,7 +46,7 @@ export const Button = forwardRef<HTMLButtonElement, HTMLMotionProps<"button"> & 
         transition={spring}
         disabled={disabled || loading}
         className={cx(
-          "inline-flex items-center justify-center gap-2 rounded-full font-semibold tracking-tight transition-opacity disabled:opacity-40",
+          "rounded-btn inline-flex items-center justify-center gap-2 font-semibold tracking-tight transition-opacity disabled:opacity-40",
           toneBg[tone],
           sz,
           className as string,
@@ -64,13 +66,14 @@ export function Spinner({ className }: { className?: string }) {
 export function Badge({ tone = "gray", children, pulse }: { tone?: Tone; children: ReactNode; pulse?: boolean }) {
   const dot: Record<Tone, string> = {
     blue: "bg-ios-blue",
+    accent: "bg-accent",
     green: "bg-ios-green",
     orange: "bg-ios-orange",
     red: "bg-ios-red",
     gray: "bg-ios-gray",
   };
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/8 px-2.5 py-1 text-xs font-medium text-ink/90">
+    <span className="rounded-btn inline-flex items-center gap-1.5 bg-surface-2 px-2.5 py-1 text-xs font-medium text-ink/90">
       <span className="relative flex size-2">
         {pulse && <span className={cx("absolute inline-flex size-full animate-ping rounded-full opacity-60", dot[tone])} />}
         <span className={cx("relative inline-flex size-2 rounded-full", dot[tone])} />
@@ -80,13 +83,60 @@ export function Badge({ tone = "gray", children, pulse }: { tone?: Tone; childre
   );
 }
 
-export function LargeTitle({ eyebrow, title, sub }: { eyebrow?: string; title: string; sub?: ReactNode }) {
+export function LargeTitle({ eyebrow, title, sub }: { eyebrow?: ReactNode; title: string; sub?: ReactNode }) {
   return (
-    <motion.header initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={spring} className="mb-5">
-      {eyebrow && <p className="text-[13px] font-semibold uppercase tracking-wider text-ios-blue">{eyebrow}</p>}
-      <h1 className="text-[34px] leading-tight font-bold tracking-tight">{title}</h1>
-      {sub && <p className="mt-1 text-[15px] text-ink/60">{sub}</p>}
+    <motion.header initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={spring} className="mb-6">
+      {eyebrow && <p className="eyebrow mb-1 text-[12px] font-medium text-ink/70">{eyebrow}</p>}
+      <h1 className="title-thin text-[36px] leading-[1.08]">{title}</h1>
+      {sub && <div className="mt-2 text-[15px] text-ink/70">{sub}</div>}
     </motion.header>
+  );
+}
+
+/** Bar atas ala menu konsol: nama tempat di kiri, info di kanan. */
+export function TopBar({ left, right }: { left: ReactNode; right?: ReactNode }) {
+  return (
+    <div className="mb-7 flex items-center justify-between gap-3 text-[13px]">
+      <span className="font-medium text-ink/80">{left}</span>
+      {right && <span className="eyebrow text-[12px] font-medium text-ink/70">{right}</span>}
+    </div>
+  );
+}
+
+/** Baris info: label di kiri, nilai di kanan. */
+export function InfoRow({ label, value, strong, className }: { label: ReactNode; value: ReactNode; strong?: boolean; className?: string }) {
+  return (
+    <div className={cx("glass rounded-card flex items-center justify-between gap-3 px-4 py-3.5", className)}>
+      <span className="text-[15px] text-ink/75">{label}</span>
+      <span className={cx("tabular", strong ? "title-thin text-[26px]" : "text-[15px] font-medium")}>{value}</span>
+    </div>
+  );
+}
+
+/** Ubin paket ala menu konsol. Yang dipilih membesar dengan garis fokus. */
+export function Tile({ on, onClick, big, small, label, index = 0 }: {
+  on: boolean;
+  onClick: () => void;
+  big: string;
+  small: string;
+  label: string;
+  index?: number;
+}) {
+  return (
+    <motion.button
+      type="button"
+      aria-pressed={on}
+      aria-label={label}
+      onClick={onClick}
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0, width: on ? 100 : 72, height: on ? 100 : 72 }}
+      transition={{ ...spring, delay: index * 0.04 }}
+      whileTap={{ scale: 0.95 }}
+      className="tile flex flex-none flex-col items-start justify-end gap-0.5 p-2.5 text-left"
+    >
+      <motion.span animate={{ fontSize: on ? 36 : 22 }} transition={spring} className="title-thin leading-none">{big}</motion.span>
+      <span className="text-[11px] text-ink/85">{small}</span>
+    </motion.button>
   );
 }
 
@@ -106,7 +156,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
           <motion.div
             role="dialog"
             aria-label={title}
-            className="glass fixed inset-x-0 bottom-0 z-50 mx-auto max-w-lg rounded-t-[28px] px-5 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+            className="glass fixed inset-x-0 bottom-0 z-50 mx-auto max-w-lg rounded-t-[28px] bg-[var(--bg)]/90 px-5 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
@@ -119,7 +169,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
             }}
           >
             <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-white/25" />
-            <h2 className="mb-4 text-xl font-bold tracking-tight">{title}</h2>
+            <h2 className="title-thin mb-4 text-2xl">{title}</h2>
             {children}
           </motion.div>
         </>
@@ -129,7 +179,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
 }
 
 /** Cincin hitung mundur (seperti Timer di iOS). */
-export function Ring({ progress, size = 260, stroke = 14, color = "var(--color-ios-blue)", children }: {
+export function Ring({ progress, size = 260, stroke = 14, color = "var(--accent)", children }: {
   progress: number;
   size?: number;
   stroke?: number;
@@ -142,7 +192,7 @@ export function Ring({ progress, size = 260, stroke = 14, color = "var(--color-i
   return (
     <div className="relative" style={{ width: size, height: size }}>
       <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(255,255,255,0.08)" strokeWidth={stroke} fill="none" />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--line)" strokeWidth={stroke} fill="none" />
         <motion.circle
           cx={size / 2}
           cy={size / 2}
@@ -167,7 +217,7 @@ export function QrImage({ value, size = 240, className }: { value: string; size?
     QRCode.toDataURL(value, { margin: 1, width: size * 2, errorCorrectionLevel: "M" }).then(setSrc);
   }, [value, size]);
   return (
-    <div className={cx("rounded-3xl bg-white p-3", className)} style={{ width: size + 24, height: size + 24 }}>
+    <div className={cx("rounded-card bg-white p-3", className)} style={{ width: size + 24, height: size + 24 }}>
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
         <motion.img initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} src={src} alt="Kode QR" width={size} height={size} />
@@ -186,7 +236,7 @@ export function ErrorText({ children }: { children?: ReactNode }) {
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: "auto" }}
           exit={{ opacity: 0, height: 0 }}
-          className="rounded-2xl bg-ios-red/15 px-4 py-3 text-sm text-ios-red"
+          className="rounded-card bg-bad/15 px-4 py-3 text-sm text-bad"
           role="alert"
         >
           {children}

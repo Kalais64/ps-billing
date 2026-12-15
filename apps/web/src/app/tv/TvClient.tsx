@@ -1,7 +1,7 @@
 "use client";
 
-import { formatDuration } from "@ps/shared";
-import { Gamepad2, KeyRound, Lock, Tv, WifiOff } from "lucide-react";
+import { formatDuration, formatRupiah } from "@ps/shared";
+import { Gamepad2, KeyRound, Tv, WifiOff } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TvState } from "@/server/tv";
@@ -110,41 +110,21 @@ export default function TvClient() {
             transition={{ duration: 0.6 }}
             className="absolute inset-0 flex items-center justify-center"
           >
-            <div className="ios-wallpaper" />
+            <div className="wallpaper" />
             {!state ? (
               <p className="text-2xl text-ink/50">Menyambungkan…</p>
             ) : !state.paired ? (
               <div className="text-center">
                 <Tv className="mx-auto mb-6 size-16 text-ink/40" strokeWidth={1.25} />
                 <p className="text-2xl text-ink/60">Kode pairing TV</p>
-                <p className="tabular mt-2 text-8xl font-bold tracking-[0.2em]">{state.pairingCode}</p>
+                <p className="tabular title-thin mt-2 text-9xl tracking-[0.2em]">{state.pairingCode}</p>
                 <p className="mt-6 text-xl text-ink/50">Masukkan kode ini di Dashboard → Pasang TV</p>
               </div>
             ) : (
-              <div className="grid w-full max-w-6xl grid-cols-[1fr_auto] items-center gap-16 px-16">
-                <div>
-                  <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring} className="mb-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-lg">
-                    <Lock className="size-5" /> {state.station?.name}
-                  </motion.div>
-                  <motion.h1 initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ ...spring, delay: 0.05 }} className="text-7xl leading-[1.05] font-bold tracking-tight">
-                    Scan. Bayar.
-                    <br />
-                    <span className="bg-gradient-to-r from-ios-blue to-ios-purple bg-clip-text text-transparent">Langsung main.</span>
-                  </motion.h1>
-                  <motion.ol initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }} className="mt-10 space-y-4 text-2xl text-ink/70">
-                    <li>1 · Scan QR pakai kamera HP</li>
-                    <li>2 · Pilih durasi & bayar QRIS</li>
-                    <li>3 · Layar terbuka otomatis</li>
-                  </motion.ol>
-                </div>
-                <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring, delay: 0.1 }} className="flex flex-col items-center gap-4">
-                  {state.qrUrl && <QrImage value={state.qrUrl} size={340} className="shadow-2xl shadow-ios-blue/30" />}
-                  <p className="tabular text-lg text-ink/40">QR berganti dalam {formatDuration(state.qrRotatesInSec ?? 0)}</p>
-                </motion.div>
-              </div>
+              <LockScreen state={state} now={now + offset} />
             )}
             {offline && (
-              <div className="absolute top-6 left-6 flex items-center gap-2 rounded-full bg-ios-red/20 px-4 py-2 text-ios-red">
+              <div className="absolute top-6 left-6 flex items-center gap-2 rounded-full bg-bad/20 px-4 py-2 text-bad">
                 <WifiOff className="size-5" /> Offline — layar tetap terkunci
               </div>
             )}
@@ -172,11 +152,11 @@ export default function TvClient() {
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 420, opacity: 0 }}
             transition={spring}
-            className="glass absolute top-8 right-8 flex w-[380px] items-center gap-5 rounded-[28px] p-5"
+            className="glass rounded-card absolute top-8 right-8 flex w-[400px] items-center gap-5 p-5"
           >
             <QrImage value={state.qrUrl} size={110} />
             <div>
-              <p className="text-2xl font-bold text-ios-orange">{REMINDER_TEXT[popup]}</p>
+              <p className="title-thin text-3xl text-warn">{REMINDER_TEXT[popup]}</p>
               <p className="mt-1 text-lg text-ink/70">Scan untuk tambah waktu. Game tidak dijeda.</p>
             </div>
           </motion.aside>
@@ -213,8 +193,8 @@ function PinDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
     <AnimatePresence>
       {open && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 z-50 grid place-items-center bg-black/70">
-          <motion.div initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.9 }} transition={spring} className="glass w-[420px] rounded-[28px] p-8 text-center">
-            <p className="mb-4 text-2xl font-bold">PIN admin</p>
+          <motion.div initial={{ scale: 0.9 }} animate={{ scale: 1 }} exit={{ scale: 0.9 }} transition={spring} className="glass rounded-card w-[420px] p-8 text-center">
+            <p className="title-thin mb-4 text-3xl">PIN admin</p>
             <input
               autoFocus
               type="password"
@@ -223,7 +203,7 @@ function PinDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
               value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
               onKeyDown={(e) => e.key === "Enter" && submit()}
-              className="tabular h-16 w-full rounded-2xl bg-white/10 text-center text-4xl tracking-[0.4em] outline-none focus:ring-2 focus:ring-ios-blue"
+              className="tabular h-16 w-full rounded-card bg-surface-2 text-center text-4xl tracking-[0.4em] outline-none focus:ring-2 focus:ring-[var(--focus)]"
             />
             {msg && <p className="mt-3 text-ink/70">{msg}</p>}
             <div className="mt-6 flex gap-3">
@@ -234,5 +214,76 @@ function PinDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+/** Layar kunci gaya "Beranda konsol": ubin paket di atas, judul tipis kiri bawah, QR kanan bawah. */
+function LockScreen({ state, now }: { state: TvState; now: number }) {
+  const pkgs = state.packages ?? [];
+  const [focus, setFocus] = useState(Math.min(1, Math.max(0, pkgs.length - 1)));
+  // Ubin berpindah fokus pelan-pelan supaya layar terasa hidup (tidak bisa dipilih dari TV: pilih di HP).
+  useEffect(() => {
+    if (pkgs.length < 2) return;
+    const id = setInterval(() => setFocus((f) => (f + 1) % pkgs.length), 4000);
+    return () => clearInterval(id);
+  }, [pkgs.length]);
+  const clock = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" }).format(now);
+  const stationNo = state.station?.code.replace(/\D/g, "") || state.station?.code;
+  const fp = pkgs[focus];
+  return (
+    <div className="absolute inset-0 flex flex-col px-[5vw] pt-[5vh] pb-[7vh]">
+      <div className="flex items-center justify-between text-2xl">
+        <span className="font-medium text-ink/85">{state.cafeName}</span>
+        <span className="flex items-center gap-8">
+          <span className="eyebrow text-xl text-ink/70">Stasiun {stationNo}</span>
+          <span className="tabular font-light">{clock}</span>
+        </span>
+      </div>
+
+      <div className="mt-[6vh] flex h-[200px] items-end gap-5">
+        {pkgs.map((p, i) => {
+          const on = i === focus;
+          const h = p.minutes / 60;
+          return (
+            <motion.div
+              key={p.minutes}
+              aria-pressed={on}
+              animate={{ width: on ? 190 : 130, height: on ? 190 : 130 }}
+              transition={spring}
+              className="tile flex flex-none flex-col justify-end p-5"
+            >
+              <span className={on ? "title-thin text-7xl leading-none" : "title-thin text-5xl leading-none"}>
+                {p.minutes < 60 ? p.minutes : Number.isInteger(h) ? h : h.toFixed(1).replace(".", ",")}
+              </span>
+              <span className="mt-1 text-lg text-ink/85">{p.minutes < 60 ? "menit" : "jam"}</span>
+            </motion.div>
+          );
+        })}
+        {fp && (
+          <AnimatePresence mode="wait">
+            <motion.div key={focus} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="ml-4 self-end pb-2">
+              <p className="text-2xl font-medium">Main {fp.minutes < 60 ? `${fp.minutes} menit` : `${fp.minutes / 60} jam`}</p>
+              <p className="tabular text-xl text-ink/70">{formatRupiah(fp.price)}</p>
+            </motion.div>
+          </AnimatePresence>
+        )}
+      </div>
+
+      <div className="mt-auto grid grid-cols-[1fr_auto] items-end gap-16">
+        <div>
+          <p className="eyebrow mb-3 text-xl text-ink/70">Layar terkunci</p>
+          <motion.h1 initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={spring} className="title-thin text-[clamp(56px,7vw,112px)] leading-[1.02]">
+            Scan, bayar,
+            <br />
+            langsung main.
+          </motion.h1>
+          <p className="mt-6 text-2xl text-ink/70">Pilih durasi dan bayar QRIS di HP. Layar terbuka otomatis setelah lunas.</p>
+        </div>
+        <motion.div initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ ...spring, delay: 0.1 }} className="flex flex-col items-center gap-4">
+          {state.qrUrl && <QrImage value={state.qrUrl} size={300} />}
+          <p className="tabular text-lg text-ink/60">QR berganti dalam {formatDuration(state.qrRotatesInSec ?? 0)}</p>
+        </motion.div>
+      </div>
+    </div>
   );
 }

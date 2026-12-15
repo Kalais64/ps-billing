@@ -1,19 +1,128 @@
 @import "tailwindcss";
 
-/* Design token gaya iOS (dark). Warna sistem Apple: blue, green, orange, red. */
-@theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
-  --font-mono: "SF Mono", ui-monospace, Menlo, monospace;
-  --color-ios-blue: #0a84ff;
-  --color-ios-green: #30d158;
-  --color-ios-orange: #ff9f0a;
-  --color-ios-red: #ff453a;
-  --color-ios-purple: #bf5af2;
-  --color-ios-gray: #8e8e93;
-  --color-ink: #f5f5f7;
-  --color-surface: #1c1c1e;
-  --color-surface-2: #2c2c2e;
-  --radius-ios: 22px;
+/*
+ * Tema UI berbasis token. Semua komponen hanya memakai variabel di bawah,
+ * jadi ganti arah gaya cukup ganti atribut data-theme di <html>:
+ *   a = Beranda konsol (default), b = Kaca ala iPhone, c = Hitam minimal.
+ * Nama kelas lama (ios-blue, ink, dst.) dipetakan ke token supaya tetap jalan.
+ */
+@theme inline {
+  --font-sans: var(--font-ui), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, Menlo, monospace;
+  --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
+  --color-ink: var(--ink);
+  --color-line: var(--line);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-cta: var(--cta-bg);
+  --color-cta-ink: var(--cta-ink);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-ios-blue: var(--accent);
+  --color-ios-purple: var(--accent-2);
+  --color-ios-green: var(--good);
+  --color-ios-orange: var(--warn);
+  --color-ios-red: var(--bad);
+  --color-ios-gray: var(--muted);
+  --radius-ios: var(--radius-card);
+  --radius-card: var(--radius-card);
+  --radius-tile: var(--radius-tile);
+}
+
+/* A — Beranda konsol: biru tua ke hitam, ubin persegi, huruf tipis */
+:root,
+[data-theme="a"] {
+  --font-ui: "Albert Sans";
+  --bg: #020611;
+  --wallpaper:
+    radial-gradient(55% 50% at 85% 0%, rgba(80, 150, 255, 0.32), transparent 70%),
+    linear-gradient(160deg, #0b2c6b 0%, #06163a 38%, #020611 75%);
+  --ink: #ffffff;
+  --muted: #8a94ad;
+  --line: rgba(255, 255, 255, 0.14);
+  --surface: rgba(255, 255, 255, 0.08);
+  --surface-2: rgba(255, 255, 255, 0.12);
+  --surface-blur: 20px;
+  --accent: #3d7cff;
+  --accent-2: #123b9a;
+  --tile-on: linear-gradient(150deg, #3d7cff 0%, #123b9a 100%);
+  --tile-off: rgba(255, 255, 255, 0.1);
+  --focus: #ffffff;
+  --cta-bg: #ffffff;
+  --cta-ink: #04122e;
+  --good: #30d158;
+  --warn: #ff9f0a;
+  --bad: #ff453a;
+  --radius-card: 18px;
+  --radius-tile: 16px;
+  --radius-btn: 999px;
+  --title-weight: 300;
+  --title-track: -0.02em;
+  --eyebrow-track: 0.14em;
+}
+
+/* B — Kaca ala iPhone: latar warna lembut, kartu kaca buram, huruf tebal */
+[data-theme="b"] {
+  --font-ui: "Plus Jakarta Sans";
+  --bg: #0a0f24;
+  --wallpaper:
+    radial-gradient(45% 40% at 10% 10%, rgba(42, 91, 255, 0.7), transparent 70%),
+    radial-gradient(40% 40% at 95% 45%, rgba(122, 60, 255, 0.5), transparent 70%),
+    radial-gradient(40% 35% at 60% 100%, rgba(0, 180, 216, 0.35), transparent 70%),
+    #0a0f24;
+  --ink: #ffffff;
+  --muted: #a3a9c2;
+  --line: rgba(255, 255, 255, 0.18);
+  --surface: rgba(255, 255, 255, 0.14);
+  --surface-2: rgba(255, 255, 255, 0.2);
+  --surface-blur: 30px;
+  --accent: #6f9bff;
+  --accent-2: #7a3cff;
+  --tile-on: rgba(255, 255, 255, 0.28);
+  --tile-off: rgba(255, 255, 255, 0.12);
+  --focus: #ffffff;
+  --cta-bg: #ffffff;
+  --cta-ink: #1b2a6b;
+  --good: #30d158;
+  --warn: #ff9f0a;
+  --bad: #ff453a;
+  --radius-card: 24px;
+  --radius-tile: 22px;
+  --radius-btn: 999px;
+  --title-weight: 700;
+  --title-track: -0.02em;
+  --eyebrow-track: 0.02em;
+}
+
+/* C — Hitam minimal: hitam pekat, garis tipis, satu warna aksen */
+[data-theme="c"] {
+  --font-ui: "Outfit";
+  --bg: #000000;
+  --wallpaper: linear-gradient(#000, #000);
+  --ink: #ffffff;
+  --muted: #8e8e93;
+  --line: rgba(255, 255, 255, 0.2);
+  --surface: rgba(255, 255, 255, 0.04);
+  --surface-2: rgba(255, 255, 255, 0.08);
+  --surface-blur: 0px;
+  --accent: #2d7dff;
+  --accent-2: #2d7dff;
+  --tile-on: #2d7dff;
+  --tile-off: transparent;
+  --focus: #2d7dff;
+  --cta-bg: #ffffff;
+  --cta-ink: #000000;
+  --good: #30d158;
+  --warn: #ff9f0a;
+  --bad: #ff453a;
+  --radius-card: 4px;
+  --radius-tile: 4px;
+  --radius-btn: 4px;
+  --title-weight: 200;
+  --title-track: -0.02em;
+  --eyebrow-track: 0.2em;
 }
 
 :root {
@@ -22,40 +131,69 @@
 
 html,
 body {
-  background: #000;
-  color: var(--color-ink);
+  background: var(--bg);
+  color: var(--ink);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Latar: gradasi lembut bergerak pelan, seperti wallpaper iOS */
-.ios-wallpaper {
+/* Latar penuh layar; bergerak pelan */
+.ios-wallpaper,
+.wallpaper {
   position: fixed;
-  inset: -20%;
+  inset: -10%;
   z-index: -1;
-  background:
-    radial-gradient(40% 35% at 20% 15%, rgba(10, 132, 255, 0.35), transparent 70%),
-    radial-gradient(35% 30% at 85% 25%, rgba(191, 90, 242, 0.28), transparent 70%),
-    radial-gradient(45% 40% at 60% 90%, rgba(48, 209, 88, 0.18), transparent 70%),
-    #000;
-  filter: blur(20px);
-  animation: drift 24s ease-in-out infinite alternate;
+  background: var(--wallpaper);
+  animation: drift 28s ease-in-out infinite alternate;
 }
 @keyframes drift {
   from { transform: translate3d(0, 0, 0) scale(1); }
-  to { transform: translate3d(-3%, 2%, 0) scale(1.06); }
+  to { transform: translate3d(-2%, 1.5%, 0) scale(1.04); }
 }
 
-/* Kartu kaca (glass) */
+/* Kartu (kaca di A/B, garis tipis di C) */
 .glass {
-  background: rgba(28, 28, 30, 0.62);
-  backdrop-filter: saturate(180%) blur(24px);
-  -webkit-backdrop-filter: saturate(180%) blur(24px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--surface);
+  backdrop-filter: saturate(160%) blur(var(--surface-blur));
+  -webkit-backdrop-filter: saturate(160%) blur(var(--surface-blur));
+  border: 1px solid var(--line);
 }
+
+/* Ubin ala menu konsol: yang dipilih membesar + garis fokus putih */
+.tile {
+  background: var(--tile-off);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-tile);
+  transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.15), background 0.2s, outline-color 0.2s;
+  outline: 3px solid transparent;
+  outline-offset: 3px;
+}
+.tile[aria-pressed="true"],
+.tile[aria-checked="true"] {
+  background: var(--tile-on);
+  border-color: transparent;
+  outline-color: var(--focus);
+}
+.tile:focus-visible { outline-color: var(--focus); }
+
+.title-thin {
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-track);
+}
+.eyebrow {
+  letter-spacing: var(--eyebrow-track);
+  text-transform: uppercase;
+}
+.btn-cta {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+  border-radius: var(--radius-btn);
+}
+.rounded-btn { border-radius: var(--radius-btn); }
 
 .tabular { font-variant-numeric: tabular-nums; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ios-wallpaper { animation: none; }
+  .ios-wallpaper, .wallpaper { animation: none; }
+  .tile { transition: none; }
 }

@@ -4,8 +4,8 @@ import { randomDigits, randomToken, sha256, verifySecret } from "./crypto";
 import { one, type Db } from "./db";
 import { env } from "./env";
 import { UserError } from "./errors";
-import { getActiveSession, sweep } from "./billing";
-import { getTvPinHash } from "./settings";
+import { getActiveSession, listPackages, sweep } from "./billing";
+import { getCafe, getTvPinHash } from "./settings";
 
 /**
  * Protokol aplikasi TV (Android/Google TV kiosk):
@@ -62,6 +62,9 @@ export interface TvState {
   paired: boolean;
   pairingCode?: string;
   station?: { code: string; name: string };
+  cafeName?: string;
+  /** Paket aktif, hanya untuk tampilan ubin di layar kunci (harga final tetap dihitung server). */
+  packages?: { minutes: number; price: number }[];
   locked: boolean;
   qrUrl?: string;
   qrRotatesInSec?: number;
@@ -96,12 +99,14 @@ export async function tvState(q: Db, device: TvDevice, now = new Date(), appVers
     [device.station_id],
   );
   if (!station) return { ...base, paired: false, locked: true };
-  const active = await getActiveSession(q, device.station_id);
+  const [active, cafe, pkgs] = await Promise.all([getActiveSession(q, device.station_id), getCafe(q), listPackages(q)]);
   const token = makeStationToken(env.qrSecret, station.code, now);
   const nowSec = Math.floor(now.getTime() / 1000);
   const common = {
     paired: true,
     station: { code: station.code, name: station.name },
+    cafeName: cafe.name,
+    packages: pkgs.map((p) => ({ minutes: p.minutes, price: p.price })),
     qrUrl: `${env.appUrl}/s/${station.code}?t=${token}`,
     qrRotatesInSec: QR_WINDOW_SEC - (nowSec % QR_WINDOW_SEC),
     serverTime: now.toISOString(),

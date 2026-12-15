@@ -1,11 +1,11 @@
 "use client";
 
 import { formatRupiah, quote, type LoyaltySettings } from "@ps/shared";
-import { Check, Clock, Gamepad2, Sparkles } from "lucide-react";
-import { motion } from "motion/react";
+import { QrCode, Sparkles } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { Badge, Button, Card, ErrorText, LargeTitle, cx, spring } from "@/components/ui";
+import { Badge, Button, ErrorText, InfoRow, LargeTitle, Tile, TopBar, spring } from "@/components/ui";
 import { postJson } from "@/lib/http";
 
 interface Pkg {
@@ -72,107 +72,107 @@ export default function StationClient(props: {
   }
 
   const isExtend = !!props.busy;
+  const stationNo = props.station.code.replace(/\D/g, "") || props.station.code;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-lg flex-col px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-36">
-      <LargeTitle
-        eyebrow={props.cafeName}
-        title={props.station.name}
-        sub={
-          isExtend ? (
-            <Badge tone="green" pulse>
-              Sedang dipakai — pilih paket untuk tambah waktu
-            </Badge>
-          ) : (
-            "Pilih durasi, bayar pakai QRIS, TV langsung terbuka."
-          )
-        }
-      />
+    <main className="mx-auto flex min-h-dvh max-w-lg flex-col px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-40">
+      <TopBar left={props.cafeName} right={`Stasiun ${stationNo}`} />
 
       {!props.token && (
         <ErrorText>Halaman ini harus dibuka dengan scan QR yang tampil di layar TV.</ErrorText>
       )}
 
-      <section aria-label="Paket" className="grid grid-cols-2 gap-3">
+      {/* Baris ubin ala menu konsol: yang dipilih membesar */}
+      <section aria-label="Pilih paket" className="-mx-5 mb-7 flex h-[108px] items-end gap-2.5 overflow-x-auto px-5 pb-1">
         {props.packages.map((p, i) => {
-          const on = p.id === selected;
+          const { big, small } = tileLabel(p.minutes);
           return (
-            <motion.button
-              key={p.id}
-              type="button"
-              onClick={() => setSelected(p.id)}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ ...spring, delay: 0.04 * i }}
-              whileTap={{ scale: 0.97 }}
-              className={cx(
-                "glass relative overflow-hidden rounded-[var(--radius-ios)] p-4 text-left transition-colors",
-                on && "border-ios-blue/70 bg-ios-blue/15",
-              )}
-              aria-pressed={on}
-            >
-              {on && (
-                <motion.span layoutId="pkg-check" transition={spring} className="absolute top-3 right-3 grid size-6 place-items-center rounded-full bg-ios-blue">
-                  <Check className="size-4" strokeWidth={3} />
-                </motion.span>
-              )}
-              <Clock className="mb-6 size-6 text-ink/50" />
-              <p className="text-[17px] font-semibold">{p.name}</p>
-              <p className="tabular text-[15px] text-ink/60">{formatRupiah(p.price)}</p>
-            </motion.button>
+            <Tile key={p.id} index={i} on={p.id === selected} onClick={() => setSelected(p.id)} big={big} small={small} label={`${p.name}, ${formatRupiah(p.price)}`} />
           );
         })}
       </section>
 
-      <Card className="mt-4 space-y-3" transition={{ ...spring, delay: 0.15 }}>
-        <label className="block">
-          <span className="text-[13px] text-ink/60">No. HP untuk kumpulkan poin (opsional)</span>
+      <AnimatePresence mode="wait">
+        <motion.div key={pkg?.id ?? "none"} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={spring}>
+          <LargeTitle
+            eyebrow={isExtend ? "Tambah waktu" : "Paket main"}
+            title={pkg ? `Main ${pkg.name}` : "Pilih paket"}
+            sub={
+              isExtend ? (
+                <Badge tone="green" pulse>Sedang dipakai, waktunya ditambah tanpa jeda</Badge>
+              ) : (
+                "Bayar pakai QRIS, TV langsung terbuka."
+              )
+            }
+          />
+        </motion.div>
+      </AnimatePresence>
+
+      <div className="space-y-2.5">
+        <InfoRow label="Harga" value={pkg ? formatRupiah(pkg.price) : "-"} strong />
+        {q && <InfoRow label="Poin didapat" value={`+${q.pointsEarned} poin`} />}
+        <label className="glass rounded-card block px-4 py-3">
+          <span className="text-[13px] text-ink/70">No. HP untuk kumpulkan poin (opsional)</span>
           <input
             inputMode="tel"
             autoComplete="tel"
             placeholder="0812 xxxx xxxx"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
-            className="mt-1 h-12 w-full rounded-2xl bg-white/8 px-4 text-[17px] outline-none ring-ios-blue/60 placeholder:text-ink/30 focus:ring-2"
+            className="tabular mt-1 h-10 w-full bg-transparent text-[18px] outline-none placeholder:text-ink/30"
           />
         </label>
-        {points != null && (
-          <motion.label initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="flex items-center justify-between rounded-2xl bg-white/5 px-4 py-3">
-            <span className="flex items-center gap-2 text-[15px]">
-              <Sparkles className="size-4 text-ios-orange" />
-              {points} poin
-              {points > 0 && <span className="text-ink/50">(Rp{props.loyalty.pointValueRupiah}/poin)</span>}
-            </span>
-            {points > 0 && (
-              <input type="checkbox" checked={usePoints} onChange={(e) => setUsePoints(e.target.checked)} className="size-5 accent-ios-blue" aria-label="Pakai poin" />
-            )}
-          </motion.label>
-        )}
-      </Card>
+        <AnimatePresence>
+          {points != null && (
+            <motion.label
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="glass rounded-card flex items-center justify-between overflow-hidden px-4 py-3.5"
+            >
+              <span className="flex items-center gap-2 text-[15px]">
+                <Sparkles className="size-4 text-warn" />
+                Punya {points} poin
+                {points > 0 && <span className="text-ink/50">· Rp{props.loyalty.pointValueRupiah}/poin</span>}
+              </span>
+              {points > 0 && (
+                <input type="checkbox" checked={usePoints} onChange={(e) => setUsePoints(e.target.checked)} className="size-5 accent-[var(--accent)]" aria-label="Pakai poin" />
+              )}
+            </motion.label>
+          )}
+        </AnimatePresence>
+      </div>
 
       <ErrorText>{error}</ErrorText>
 
-      {/* Bar bayar menempel di bawah, seperti Apple Pay sheet */}
       <motion.div
         initial={{ y: 120 }}
         animate={{ y: 0 }}
         transition={{ ...spring, delay: 0.2 }}
-        className="glass fixed inset-x-0 bottom-0 z-30 border-x-0 border-b-0 px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+        className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-[var(--bg)] via-[var(--bg)]/85 to-transparent px-5 pt-8 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
       >
-        <div className="mx-auto flex max-w-lg items-center gap-4">
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] text-ink/60">{isExtend ? "Tambah waktu" : "Total"}</p>
-            <motion.p key={q?.total} initial={{ opacity: 0.4, y: 4 }} animate={{ opacity: 1, y: 0 }} className="tabular text-2xl font-bold tracking-tight">
-              {q ? formatRupiah(q.total) : "-"}
-            </motion.p>
-            {q && q.discount > 0 && <p className="text-xs text-ios-green">Hemat {formatRupiah(q.discount)} dari poin</p>}
+        <div className="mx-auto max-w-lg">
+          <div className="mb-3 flex items-baseline justify-between">
+            <span className="text-[13px] text-ink/70">Total bayar</span>
+            <span className="text-right">
+              <motion.span key={q?.total} initial={{ opacity: 0.4, y: 4 }} animate={{ opacity: 1, y: 0 }} className="tabular title-thin block text-[28px]">
+                {q ? formatRupiah(q.total) : "-"}
+              </motion.span>
+              {q && q.discount > 0 && <span className="block text-xs text-good">Hemat {formatRupiah(q.discount)} dari poin</span>}
+            </span>
           </div>
-          <Button size="lg" onClick={pay} loading={loading} disabled={!pkg || !props.token} className="min-w-40">
-            <Gamepad2 className="size-5" />
-            Bayar QRIS
+          <Button size="lg" onClick={pay} loading={loading} disabled={!pkg || !props.token} className="w-full">
+            <QrCode className="size-5" />
+            Bayar pakai QRIS
           </Button>
         </div>
       </motion.div>
     </main>
   );
+}
+
+function tileLabel(minutes: number) {
+  if (minutes < 60) return { big: String(minutes), small: "menit" };
+  const h = minutes / 60;
+  return { big: Number.isInteger(h) ? String(h) : h.toFixed(1).replace(".", ","), small: "jam" };
 }

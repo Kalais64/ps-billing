@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { env } from "./env";
 
@@ -42,6 +42,7 @@ function wrapPglite(pg: PGliteLike): Db {
 
 export async function createPgliteDb(dataDir?: string): Promise<{ db: Db; raw: PGliteLike }> {
   const { PGlite } = await import("@electric-sql/pglite");
+  if (dataDir) await mkdir(dataDir, { recursive: true });
   const pg = (dataDir ? new PGlite(dataDir) : new PGlite()) as unknown as PGliteLike;
   return { db: wrapPglite(pg), raw: pg };
 }
