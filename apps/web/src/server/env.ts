@@ -2,7 +2,7 @@
  * Konfigurasi dari environment. Di production, secret wajib diisi
  * (lihat .env.example). Di dev semuanya punya default supaya bisa langsung jalan.
  */
-const isProd = process.env.NODE_ENV === "production" && process.env.DEMO_MODE !== "1";
+const isProd = process.env.NODE_ENV === "production";
 
 function secret(name: string, devDefault: string): string {
   const v = process.env[name];
@@ -35,6 +35,14 @@ export const env = {
   },
   get paymentProvider(): "mock" | "midtrans" {
     return process.env.PAYMENT_PROVIDER === "midtrans" ? "midtrans" : "mock";
+  },
+  /** Tombol "simulasi bayar" (tanpa uang sungguhan). Di production harus dinyalakan sengaja untuk demo sidang. */
+  get mockPayEnabled() {
+    return this.paymentProvider === "mock" && (!isProd || process.env.ALLOW_MOCK_PAY === "1");
+  },
+  /** Mode demo: production tanpa DATABASE_URL boleh pakai PGlite lokal (hanya untuk uji di laptop). */
+  get demoMode() {
+    return process.env.DEMO_MODE === "1";
   },
   get mockWebhookSecret() {
     return secret("MOCK_WEBHOOK_SECRET", "dev-mock-webhook-secret");

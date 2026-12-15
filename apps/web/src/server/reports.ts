@@ -185,9 +185,9 @@ export async function sendMonthlyReport(q: Db, period: string, opts: { force?: b
     attachments: [{ filename: `laporan-${period}.pdf`, content: pdf }],
   });
   await q.query(
-    `insert into monthly_reports (period, summary, sent_to, sent_at) values ($1,$2,$3,now())
+    `insert into monthly_reports (period, summary, sent_to, sent_at) values ($1,$2,$3,case when $4 then now() end)
      on conflict (period) do update set summary = excluded.summary, sent_to = excluded.sent_to, sent_at = excluded.sent_at`,
-    [period, JSON.stringify(summary), cafe.ownerEmail],
+    [period, JSON.stringify(summary), cafe.ownerEmail, result === "sent"],
   );
   await audit(q, opts.actorId ? { type: "staff", id: opts.actorId } : { type: "system" }, "monthly_report_sent", { type: "report", id: period }, { result });
   return { status: result };

@@ -9,10 +9,10 @@ export const dynamic = "force-dynamic";
 /**
  * Simulasi "pelanggan sudah scan & bayar" untuk mode sandbox lokal.
  * Membuat webhook bertanda tangan lalu lewat jalur yang SAMA dengan gateway asli.
- * Mati otomatis kalau PAYMENT_PROVIDER bukan mock.
+ * Mati kalau PAYMENT_PROVIDER bukan mock, dan di production kecuali ALLOW_MOCK_PAY=1.
  */
 export async function POST(_: Request, ctx: { params: Promise<{ code: string }> }) {
-  if (env.paymentProvider !== "mock") return NextResponse.json({ error: "tidak tersedia" }, { status: 404 });
+  if (!env.mockPayEnabled) return NextResponse.json({ error: "tidak tersedia" }, { status: 404 });
   const { code } = await ctx.params;
   const db = await getDb();
   const o = await getOrderView(db, code);

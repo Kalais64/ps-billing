@@ -146,12 +146,15 @@ export async function revokeTv(q: Db, staff: { id: string }, deviceId: string): 
 
 /** PIN admin untuk keluar dari kiosk. Maks 5 salah per 15 menit per TV. */
 export async function verifyTvPin(q: Db, device: TvDevice, pin: string, now = new Date()): Promise<boolean> {
-  const fails = await one<{ n: number }>(
+  if (!device.station_id) throw new UserError("TV belum dipasang ke unit", 403);
+  // Batas per TV (5) dan batas global (10) supaya tidak bisa ditebak dengan mendaftarkan banyak TV palsu.
+  const fails = await one<{ n: number; all: number }>(
     q,
-    `select count(*)::int as n from audit_log where action = 'tv_pin_failed' and actor_id = $1 and created_at > $2`,
+    `select count(*) filter (where actor_id = $1)::int as n, count(*)::int as all
+     from audit_log where action = 'tv_pin_failed' and created_at > $2`,
     [device.id, new Date(now.getTime() - 15 * 60_000)],
   );
-  if ((fails?.n ?? 0) >= 5) throw new UserError("Terlalu banyak percobaan PIN. Coba lagi 15 menit lagi.", 429);
+  if ((fails?.n ?? 0) >= 5 || (fails?.all ?? 0) >= 10) throw new UserError("Terlalu banyak percobaan PIN. Coba lagi 15 menit lagi.", 429);
   const hash = await getTvPinHash(q);
   const ok = !!hash && /^\d{4,8}$/.test(pin) && (await verifySecret(pin, hash));
   await audit(q, { type: "tv", id: device.id }, ok ? "tv_pin_ok" : "tv_pin_failed", { type: "tv", id: device.id }, {}, now);

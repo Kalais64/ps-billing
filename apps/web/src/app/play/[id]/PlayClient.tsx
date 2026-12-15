@@ -65,7 +65,14 @@ export default function PlayClient({ initial, packages }: { initial: SessionView
     setBanner(reminder);
     navigator.vibrate?.([200, 100, 200]);
     if (typeof Notification !== "undefined" && Notification.permission === "granted") {
-      new Notification(`${REMINDER_TEXT[reminder]} — ${s.station.name}`, { body: "Ketuk untuk tambah waktu tanpa jeda.", tag: `ps-${s.id}-${reminder}` });
+      const title = `${REMINDER_TEXT[reminder]} · ${s.station.name}`;
+      const opts = { body: "Ketuk untuk tambah waktu tanpa jeda.", tag: `ps-${s.id}-${reminder}` };
+      // Chrome Android melarang `new Notification()`; pakai service worker kalau ada, dan jangan sampai halaman crash.
+      try {
+        new Notification(title, opts);
+      } catch {
+        navigator.serviceWorker?.getRegistration().then((r) => r?.showNotification(title, opts)).catch(() => {});
+      }
     }
     const id = setTimeout(() => setBanner(null), 8000);
     return () => clearTimeout(id);

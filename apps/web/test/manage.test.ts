@@ -66,3 +66,24 @@ describe("halaman admin: paket, member, unit, pengaturan", () => {
     expect(m.wibToday(new Date("2026-12-15T18:30:00Z"))).toBe("2026-12-16");
   });
 });
+
+describe("perbaikan review minggu 1", () => {
+  it("webhook tanpa nominal tidak membuka TV (fail-closed)", async () => {
+    const { createCustomerOrder, markOrderPaid } = await import("@/server/billing");
+    const { makeStationToken } = await import("@ps/shared");
+    const { env } = await import("@/server/env");
+    const now = new Date();
+    const pkg = (await one<{ id: string }>(db, `select id from packages where minutes = 60`))!.id;
+    const { orderCode } = await createCustomerOrder(db, { stationCode: "PS-02", stationToken: makeStationToken(env.qrSecret, "PS-02", now), packageId: pkg }, now);
+    const r = await markOrderPaid(db, { orderCode, providerRef: "x1", grossAmount: null, actor: { type: "webhook", id: "mock" } }, now);
+    expect(r.result).toBe("needs_review");
+    expect(await one(db, `select 1 from sessions where status='active'`)).toBeNull();
+  });
+
+  it("PIN TV: TV yang belum dipasang tidak bisa mencoba PIN", async () => {
+    const { registerTv, authTv, verifyTvPin } = await import("@/server/tv");
+    const reg = await registerTv(db, { deviceName: "palsu" });
+    const dev = (await authTv(db, reg.deviceToken))!;
+    await expect(verifyTvPin(db, dev, "246810")).rejects.toThrow(/belum dipasang/);
+  });
+});

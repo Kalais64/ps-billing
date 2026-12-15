@@ -213,6 +213,8 @@ describe("TV kiosk", () => {
 
   it("PIN admin: benar/salah tercatat, dibatasi 5 kali salah", async () => {
     const reg = await registerTv(db, {}, T0);
+    const st = (await one<{ id: string }>(db, `select id from stations where code = 'PS-03'`))!;
+    await pairTv(db, owner, reg.pairingCode, st.id, T0);
     const dev = (await authTv(db, reg.deviceToken))!;
     expect(await verifyTvPin(db, dev, DEV_ACCOUNTS.tvPin, T0)).toBe(true);
     for (let i = 0; i < 5; i++) expect(await verifyTvPin(db, dev, "0000", T0)).toBe(false);
@@ -247,7 +249,9 @@ describe("stok & laporan", () => {
     expect(Buffer.from(pdf.slice(0, 4)).toString()).toBe("%PDF");
     expect(previousPeriod(new Date("2027-01-01T01:00:00Z"))).toBe("2026-12");
     expect((await sendMonthlyReport(db, "2026-12")).status).toBe("logged");
-    expect((await sendMonthlyReport(db, "2026-12")).status).toBe("already_sent");
+    // Mode mock tidak benar-benar mengirim, jadi tidak ditandai terkirim dan boleh dicoba lagi.
+    expect((await sendMonthlyReport(db, "2026-12")).status).toBe("logged");
+    expect((await one<{ sent_at: Date | null }>(db, `select sent_at from monthly_reports where period = '2026-12'`))!.sent_at).toBeNull();
   });
 });
 

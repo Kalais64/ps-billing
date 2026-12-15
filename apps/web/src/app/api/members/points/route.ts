@@ -22,7 +22,9 @@ export async function GET(req: Request) {
     const allowed =
       !env.requireStationToken ||
       verifyStationToken(env.qrSecret, station.toUpperCase(), t, new Date()) ||
-      (!!sessionId && /^[0-9a-f-]{36}$/i.test(sessionId) && !!(await one(db, `select 1 from sessions where id = $1 and status = 'active'`, [sessionId])));
+      (!!sessionId &&
+        /^[0-9a-f-]{36}$/i.test(sessionId) &&
+        !!(await one(db, `select 1 from sessions s join stations st on st.id = s.station_id where s.id = $1 and s.status = 'active' and st.code = $2`, [sessionId, station.toUpperCase()])));
     if (!allowed) throw new UserError("Scan ulang QR di TV", 403);
     if (!phone) return { valid: false, points: 0 };
     const m = await one<{ points: number }>(db, `select points from members where phone = $1`, [phone]);

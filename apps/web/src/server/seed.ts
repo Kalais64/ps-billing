@@ -4,7 +4,7 @@ import { setSetting } from "./settings";
 
 /**
  * Akun & PIN demo. HANYA untuk dev/test (PGlite lokal).
- * Di Supabase production, buat akun owner lewat scripts/create-owner.ts dengan password sendiri.
+ * Di Supabase production, buat akun owner lewat scripts/create-owner.mjs dengan password sendiri.
  */
 export const DEV_ACCOUNTS = {
   owner: { username: "owner", password: "owner12345", role: "owner" },

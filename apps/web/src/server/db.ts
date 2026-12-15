@@ -123,6 +123,7 @@ export function getDb(): Promise<Db> {
 
 async function initDb(): Promise<Db> {
   if (env.databaseUrl) return createPgDb(env.databaseUrl);
+  if (env.isProd && !env.demoMode) throw new Error("DATABASE_URL wajib diisi di production (pakai connection pooler Supabase, port 6543)");
   // Dev / demo: PGlite tersimpan di folder lokal, otomatis migrasi + seed.
   const dir = env.pgliteDir === ":memory:" ? undefined : env.pgliteDir;
   const { db, raw } = await createPgliteDb(dir);

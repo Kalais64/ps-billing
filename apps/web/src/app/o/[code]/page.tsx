@@ -10,5 +10,5 @@ export default async function OrderPage({ params }: { params: Promise<{ code: st
   const { code } = await params;
   const order = await getOrderView(await getDb(), code);
   if (!order) notFound();
-  return <OrderClient initial={order} sandbox={env.paymentProvider === "mock" || !env.midtransIsProduction} mock={order.provider === "mock"} />;
+  return <OrderClient initial={order} sandbox={env.paymentProvider === "mock" || !env.midtransIsProduction} mock={order.provider === "mock" && env.mockPayEnabled} />;
 }

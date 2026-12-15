@@ -290,6 +290,10 @@ export async function markOrderPaid(
       return { result: "needs_review", reason } as const;
     };
 
+    // Dari gateway, nominal wajib ada dan sama persis (fail-closed). Kasir tunai tidak mengirim nominal.
+    if (p.actor.type === "webhook" && p.grossAmount == null) {
+      return flag("gateway tidak mengirim nominal", false);
+    }
     if (p.grossAmount != null && p.grossAmount !== order.amount) {
       return flag(`nominal tidak cocok: dibayar ${p.grossAmount}, tagihan ${order.amount}`, false);
     }
