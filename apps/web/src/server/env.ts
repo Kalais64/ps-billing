@@ -1,0 +1,62 @@
+/**
+ * Konfigurasi dari environment. Di production, secret wajib diisi
+ * (lihat .env.example). Di dev semuanya punya default supaya bisa langsung jalan.
+ */
+const isProd = process.env.NODE_ENV === "production" && process.env.DEMO_MODE !== "1";
+
+function secret(name: string, devDefault: string): string {
+  const v = process.env[name];
+  if (v && v.length >= 16) return v;
+  if (isProd) throw new Error(`${name} wajib diisi (min. 16 karakter) di production`);
+  return devDefault;
+}
+
+export const env = {
+  get isProd() {
+    return isProd;
+  },
+  get appUrl() {
+    return (process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  },
+  get databaseUrl() {
+    return process.env.DATABASE_URL ?? null;
+  },
+  get pgliteDir() {
+    return process.env.PGLITE_DIR ?? ".data/pglite";
+  },
+  get sessionSecret() {
+    return secret("SESSION_SECRET", "dev-session-secret-ganti-di-production");
+  },
+  get qrSecret() {
+    return secret("QR_SECRET", "dev-qr-secret-ganti-di-production");
+  },
+  get requireStationToken() {
+    return process.env.REQUIRE_STATION_TOKEN !== "0";
+  },
+  get paymentProvider(): "mock" | "midtrans" {
+    return process.env.PAYMENT_PROVIDER === "midtrans" ? "midtrans" : "mock";
+  },
+  get mockWebhookSecret() {
+    return secret("MOCK_WEBHOOK_SECRET", "dev-mock-webhook-secret");
+  },
+  get midtransServerKey() {
+    return process.env.MIDTRANS_SERVER_KEY ?? "";
+  },
+  get midtransIsProduction() {
+    return process.env.MIDTRANS_IS_PRODUCTION === "1";
+  },
+  get emailProvider(): "mock" | "resend" {
+    return process.env.EMAIL_PROVIDER === "resend" ? "resend" : "mock";
+  },
+  get resendApiKey() {
+    return process.env.RESEND_API_KEY ?? "";
+  },
+  get emailFrom() {
+    return process.env.EMAIL_FROM ?? "Billing PS <billing@example.com>";
+  },
+  get cronSecret() {
+    return secret("CRON_SECRET", "dev-cron-secret-0000");
+  },
+  /** Lama QRIS berlaku sebelum order kadaluarsa. */
+  orderTtlMinutes: 15,
+};

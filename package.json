@@ -1,0 +1,14 @@
+{
+  "name": "ps-billing",
+  "private": true,
+  "description": "Sistem billing otomatis rental PS5 (capstone) - web pelanggan, dashboard kasir/admin, aplikasi kunci TV",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "dev": "pnpm --filter web dev",
+    "build": "pnpm --filter web build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm --filter web lint"
+  }
+}

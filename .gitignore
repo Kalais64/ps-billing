@@ -1,0 +1,15 @@
+node_modules/
+.next/
+.data/
+coverage/
+*.log
+.env
+.env.local
+.env*.local
+.vercel
+# Android
+apps/tv/.gradle/
+apps/tv/build/
+apps/tv/app/build/
+apps/tv/local.properties
+*.apk
