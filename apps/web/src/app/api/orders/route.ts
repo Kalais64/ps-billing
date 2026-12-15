@@ -13,6 +13,7 @@ const Body = z.object({
   packageId: z.string().uuid(),
   phone: z.string().max(20).nullish(),
   redeemPoints: z.number().int().min(0).max(100000).optional(),
+  pin: z.string().max(8).nullish(),
 });
 
 export async function POST(req: Request) {
@@ -27,6 +28,7 @@ export async function POST(req: Request) {
       packageId: b.packageId,
       phone: b.phone || null,
       redeemPoints: b.redeemPoints,
+      pin: b.pin ?? null,
     });
   });
 }

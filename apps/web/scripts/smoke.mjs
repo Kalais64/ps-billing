@@ -63,6 +63,8 @@ check("token QR palsu ditolak", r.status >= 400);
 
 // 5. Order & bayar
 r = await req("/api/orders", { method: "POST", body: { stationCode: st.code, t, packageId: pkgId, phone } });
+check("nomor baru tanpa PIN poin ditolak", r.status === 400 && /PIN/.test(r.data.error ?? ""), JSON.stringify(r.data));
+r = await req("/api/orders", { method: "POST", body: { stationCode: st.code, t, packageId: pkgId, phone, pin: "2580" } });
 const code = r.data.orderCode;
 check("order dibuat", r.status === 200 && !!code, JSON.stringify(r.data));
 r = await req(`/o/${code}`);
@@ -93,6 +95,11 @@ check("waktu bertambah tanpa jeda", new Date(after) > new Date(before), `${befor
 const t2 = new URL((await tv()).data.qrUrl ?? qr.href).searchParams.get("t") ?? t;
 r = await req(`/api/members/points?phone=${phone}&station=${st.code}&sessionId=${sid}&t=${t2}`);
 check("poin member bertambah", r.data.points > 0, JSON.stringify(r.data));
+check("member punya PIN poin", r.data.hasPin === true, JSON.stringify(r.data));
+r = await req("/api/orders", { method: "POST", body: { stationCode: st.code, sessionId: sid, packageId: pkgId, phone, redeemPoints: 5, pin: "0000" } });
+check("tukar poin dengan PIN salah ditolak", r.status === 403, JSON.stringify(r.data));
+r = await req("/api/orders", { method: "POST", body: { stationCode: st.code, sessionId: sid, packageId: pkgId, phone, redeemPoints: 5, pin: "2580" } });
+check("tukar poin dengan PIN benar", r.status === 200 && !!r.data.orderCode, JSON.stringify(r.data));
 
 // 8. Halaman admin
 for (const p of ["/admin", "/admin/transaksi", "/admin/paket", "/admin/member", "/admin/tv", "/admin/stok", "/admin/laporan", "/admin/audit", "/admin/pengaturan"]) {

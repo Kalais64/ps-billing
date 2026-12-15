@@ -104,7 +104,7 @@ Positif: logika harga/sesi murni di `packages/shared` dan dites; adapter pembaya
 - [x] 1. Simulasi bayar mati di production kecuali `ALLOW_MOCK_PAY=1`; `DEMO_MODE` tidak lagi memakai secret bawaan.
 - [x] 2. Production tanpa `DATABASE_URL` langsung gagal (kecuali `DEMO_MODE=1`).
 - [x] 3. Script `scripts/migrate.mjs` dan `scripts/create-owner.mjs` dibuat (belum dicoba ke Supabase sungguhan). Halaman kelola staf belum.
-- [ ] 4. Pencurian poin lewat no. HP orang lain: belum ditutup. Pilihan gratis: PIN poin member; OTP WhatsApp/SMS berbayar. Cek saldo lewat sesi sekarang hanya untuk unit yang sama.
+- [x] 4. Pencurian poin ditutup dengan PIN poin 4 angka (pilihan Kalas, gratis): nomor baru wajib buat PIN, tukar poin wajib PIN benar, salah 5x dikunci 15 menit, member lama yang sudah punya poin buat PIN di kasir. Cek saldo lewat sesi hanya untuk unit yang sama.
 - [x] 5. PIN TV: hanya TV terpasang, batas 5 salah per TV dan 10 salah total per 15 menit.
 - [x] 6. Pengingat di Android tidak lagi bikin halaman crash (try/catch + service worker kalau ada).
 - [x] 7. Webhook tanpa nominal ditandai "perlu ditinjau", TV tidak terbuka. Batas 3 order menunggu per unit dibiarkan (dua orang bisa scan bersamaan).

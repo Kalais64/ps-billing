@@ -96,8 +96,10 @@ export async function setPackageActive(q: Db, staff: Actor, id: string, active: 
 export async function listMembers(q: Db, search = "") {
   const s = search.trim();
   const digits = s.replace(/\D/g, "");
-  return q.query<{ id: string; phone: string; name: string | null; points: number; total_minutes: number; total_spent: number; created_at: Date; last_play: Date | null }>(
-    `select m.*, (select max(started_at) from sessions se where se.member_id = m.id) as last_play
+  return q.query<{ id: string; phone: string; name: string | null; points: number; total_minutes: number; total_spent: number; created_at: Date; last_play: Date | null; has_pin: boolean; pin_locked: boolean }>(
+    `select m.id, m.phone, m.name, m.points, m.total_minutes, m.total_spent, m.created_at,
+            m.pin_hash is not null as has_pin, coalesce(m.pin_locked_until > now(), false) as pin_locked,
+            (select max(started_at) from sessions se where se.member_id = m.id) as last_play
      from members m
      where $1 = '' or ($2 <> '' and m.phone like '%' || $2 || '%') or coalesce(m.name,'') ilike '%' || $1 || '%'
      order by m.total_spent desc, m.created_at desc limit 200`,

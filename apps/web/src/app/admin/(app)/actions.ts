@@ -9,6 +9,7 @@ import { getDb, type Db } from "@/server/db";
 import { UserError } from "@/server/errors";
 import { adjustStock, createPurchaseOrder, receivePurchaseOrder, saveProduct, sellProduct } from "@/server/inventory";
 import * as m from "@/server/manage";
+import { setMemberPin } from "@/server/memberPin";
 import { sendMonthlyReport } from "@/server/reports";
 import { pairTv, revokeTv } from "@/server/tv";
 
@@ -68,6 +69,13 @@ export async function adjustPointsAction(_: ActionResult, fd: FormData) {
   return run("admin", "/admin/member", async (db, s) => {
     await m.adjustPoints(db, s, str(fd, "id"), int(fd, "delta"), str(fd, "reason"));
     return "Poin dikoreksi";
+  });
+}
+/** Kasir membuat/mengganti PIN poin; member mengetik sendiri PIN-nya di kasir. */
+export async function setMemberPinAction(_: ActionResult, fd: FormData) {
+  return run("cashier", "/admin/member", async (db, s) => {
+    await setMemberPin(db, { type: "staff", id: s.id }, str(fd, "id"), str(fd, "pin"));
+    return "PIN poin disimpan";
   });
 }
 

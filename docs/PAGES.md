@@ -9,12 +9,12 @@ Centang `[x]` = sudah jadi & ada tesnya. Update file ini di setiap commit yang m
 - [x] Skema database 17 tabel + RLS + audit log append-only (`supabase/migrations/0001_init.sql`)
 - [x] Logika harga, poin, sesi, pengingat, token QR (`packages/shared`)
 - [x] Adapter pembayaran: mock (sandbox lokal) sudah diuji; Midtrans QRIS sudah ditulis tapi belum dicoba dengan key sandbox asli (`apps/web/src/server/payments`)
-- [x] Layanan billing, TV, stok, laporan + tes otomatis (27 tes web + 14 tes logika bersama)
+- [x] Layanan billing, TV, stok, laporan + tes otomatis (33 tes web + 14 tes logika bersama)
 
 ## Sprint 1 — Jalur demo inti (15–20 Des)
 | # | Halaman | URL | Isi | Status |
 |---|---|---|---|---|
-| 1 | Halaman unit | `/s/[kode]` | Dibuka dari QR TV. Pilih paket, isi no. HP (opsional, untuk poin), tukar poin, tombol bayar | [x] |
+| 1 | Halaman unit | `/s/[kode]` | Dibuka dari QR TV. Pilih paket, isi no. HP (opsional, untuk poin) + buat PIN poin 4 angka, tukar poin pakai PIN, tombol bayar | [x] |
 | 2 | Bayar QRIS | `/o/[kode-order]` | QR QRIS, hitung mundur 15 menit, status otomatis berubah saat lunas, tombol simulasi (sandbox) | [x] |
 | 3 | Timer main | `/play/[sesi]` | Hitung mundur besar, pengingat 10/5/1 menit (notif + getar), tombol perpanjang (bottom sheet) | [x] |
 | 4 | Layar TV (web) | `/tv` | Simulator layar kunci TV: kode pairing, QR unit, buka saat lunas, popup pengingat, PIN admin | [x] |
@@ -26,7 +26,7 @@ Centang `[x]` = sudah jadi & ada tesnya. Update file ini di setiap commit yang m
 |---|---|---|---|---|
 | 7 | Transaksi | `/admin/transaksi` | Daftar order per hari, total QRIS/tunai, order "perlu ditinjau" | [x] |
 | 8 | Paket & harga | `/admin/paket` | Tambah/ubah/nonaktifkan paket | [x] |
-| 9 | Member & poin | `/admin/member` | Daftar member, poin, total main | [x] |
+| 9 | Member & poin | `/admin/member` | Daftar member, poin, status PIN (ada/belum/terkunci), buat/ganti PIN di kasir, total main | [x] |
 | 10 | Pasang TV | `/admin/tv` | Masukkan kode pairing, pilih unit, cabut TV | [x] |
 | 11 | Aplikasi TV Android | `apps/tv` | Kiosk Kotlin: overlay kunci, pindah HDMI, PIN admin | [ ] ditunda (fokus web dulu) |
 
@@ -45,6 +45,6 @@ Centang `[x]` = sudah jadi & ada tesnya. Update file ini di setiap commit yang m
 - [ ] Uji di TV TCL klien
 
 ## Cara cek cepat
-- `pnpm --filter web test` : 27 tes (billing, TV, stok, laporan, halaman admin); `pnpm --filter @ps/shared test` 14 tes
-- `pnpm --filter web build && next start`, lalu `BASE=http://localhost:3000 node apps/web/scripts/smoke.mjs` : 36 cek jalan ujung ke ujung lewat HTTP (scan QR, bayar, TV terbuka, tambah waktu, poin, semua halaman admin, PDF, tema)
+- `pnpm --filter web test` : 33 tes (billing, TV, PIN poin, stok, laporan, halaman admin); `pnpm --filter @ps/shared test` 14 tes
+- `pnpm --filter web build && next start`, lalu `BASE=http://localhost:3000 node apps/web/scripts/smoke.mjs` : 40 cek jalan ujung ke ujung lewat HTTP (scan QR, bayar, TV terbuka, tambah waktu, poin + PIN, semua halaman admin, PDF, tema)
 - Pratinjau tema: `/tema?pilih=b` atau `/tema?pilih=c` (hanya di perangkat itu), `/tema?pilih=x` untuk kembali

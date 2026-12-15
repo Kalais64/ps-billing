@@ -13,6 +13,7 @@ import { env } from "./env";
 import { UserError } from "./errors";
 import { getPaymentProvider, type PaymentProvider } from "./payments";
 import { getLoyalty } from "./settings";
+import { applyNewPin, checkMemberPin } from "./memberPin";
 
 // ---------------------------------------------------------------- tipe baris DB
 export interface StationRow {
@@ -133,6 +134,8 @@ export interface CustomerOrderInput {
   packageId: string;
   phone?: string | null;
   redeemPoints?: number;
+  /** PIN poin 4 angka: wajib untuk membuat member baru lewat HP dan untuk menukar poin. */
+  pin?: string | null;
 }
 
 export async function createCustomerOrder(
@@ -141,6 +144,8 @@ export async function createCustomerOrder(
   now = new Date(),
   provider: PaymentProvider = getPaymentProvider(),
 ): Promise<{ orderCode: string }> {
+  // PIN dicek di luar transaksi supaya hitungan salah PIN tetap tercatat.
+  const pinCheck = await checkMemberPin(q, input, now);
   const created = await q.tx(async (t) => {
     await sweep(t, now);
     const station = await getStationByCode(t, input.stationCode);
@@ -167,10 +172,13 @@ export async function createCustomerOrder(
     if (!pkg) throw new UserError("Paket tidak tersedia");
 
     const member = await upsertMember(t, input.phone);
+    if (member) await applyNewPin(t, member.id, pinCheck);
+    // Poin hanya boleh dipotong kalau PIN sudah dicek benar untuk member ini.
+    const redeemAllowed = !!member && pinCheck.kind === "ok" && pinCheck.redeemAllowed && pinCheck.memberId === member.id;
     const q2 = quote({
       packagePrice: pkg.price,
       memberPoints: member?.points ?? 0,
-      redeemPoints: member ? input.redeemPoints ?? 0 : 0,
+      redeemPoints: redeemAllowed ? input.redeemPoints ?? 0 : 0,
       loyalty: await getLoyalty(t),
     });
 

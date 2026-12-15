@@ -8,6 +8,7 @@ import { authTv, pairTv, registerTv, tvState, verifyTvPin } from "@/server/tv";
 import { adjustStock, createPurchaseOrder, receivePurchaseOrder, sellProduct } from "@/server/inventory";
 import { buildReportPdf, monthSummary, previousPeriod, sendMonthlyReport } from "@/server/reports";
 import { DEV_ACCOUNTS } from "@/server/seed";
+import { hashSecret } from "@/server/crypto";
 
 const T0 = new Date("2026-12-15T10:00:00Z");
 const at = (min: number) => new Date(T0.getTime() + min * 60_000);
@@ -114,10 +115,10 @@ describe("anti-fraud", () => {
   });
 
   it("order kadaluarsa setelah 15 menit dan poin dikembalikan", async () => {
-    await db.query(`insert into members (phone, points) values ('6281234567890', 100)`);
+    await db.query(`insert into members (phone, points, pin_hash) values ('6281234567890', 100, $1)`, [await hashSecret("4321")]);
     const { orderCode } = await createCustomerOrder(
       db,
-      { stationCode: "PS-01", stationToken: token("PS-01", T0), packageId: pkg60, phone: "081234567890", redeemPoints: 50 },
+      { stationCode: "PS-01", stationToken: token("PS-01", T0), packageId: pkg60, phone: "081234567890", redeemPoints: 50, pin: "4321" },
       T0,
     );
     const o = await getOrderView(db, orderCode, T0);
@@ -145,7 +146,7 @@ describe("member & poin", () => {
   it("poin bertambah setelah bayar", async () => {
     const { orderCode } = await createCustomerOrder(
       db,
-      { stationCode: "PS-01", stationToken: token("PS-01", T0), packageId: pkg60, phone: "0812 3456 7890" },
+      { stationCode: "PS-01", stationToken: token("PS-01", T0), packageId: pkg60, phone: "0812 3456 7890", pin: "1234" },
       T0,
     );
     await payViaWebhook(orderCode, T0);

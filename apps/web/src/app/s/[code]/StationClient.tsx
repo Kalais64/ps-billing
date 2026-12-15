@@ -1,7 +1,7 @@
 "use client";
 
 import { formatRupiah, quote, type LoyaltySettings } from "@ps/shared";
-import { QrCode, Sparkles } from "lucide-react";
+import { Lock, QrCode, Sparkles } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -28,6 +28,9 @@ export default function StationClient(props: {
   const [phone, setPhone] = useState("");
   const [points, setPoints] = useState<number | null>(null);
   const [usePoints, setUsePoints] = useState(false);
+  // Status PIN poin dari server: "new" = buat PIN, "has" = punya PIN, "cashier" = punya poin tapi PIN dibuat di kasir.
+  const [pinState, setPinState] = useState<"new" | "has" | "cashier" | null>(null);
+  const [pin, setPin] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,12 +45,18 @@ export default function StationClient(props: {
     const digits = phone.replace(/\D/g, "");
     if (digits.length < 10) {
       setPoints(null);
+      setPinState(null);
+      setUsePoints(false);
+      setPin("");
       return;
     }
     const id = setTimeout(async () => {
       const u = new URLSearchParams({ phone, station: props.station.code, t: props.token ?? "" });
       const r = await fetch(`/api/members/points?${u}`).then((r) => r.json()).catch(() => null);
       setPoints(r?.valid ? r.points : null);
+      setPinState(!r?.valid ? null : r.needsCashier ? "cashier" : r.hasPin ? "has" : "new");
+      setUsePoints(false);
+      setPin("");
     }, 450);
     return () => clearTimeout(id);
   }, [phone, props.station.code, props.token]);
@@ -62,7 +71,8 @@ export default function StationClient(props: {
         t: props.token,
         packageId: pkg.id,
         phone: phone.trim() || null,
-        redeemPoints: usePoints && points ? points : 0,
+        redeemPoints: canRedeem && usePoints && points ? points : 0,
+        pin: needPin ? pin : null,
       });
       router.push(`/o/${r.orderCode}`);
     } catch (e) {
@@ -70,6 +80,10 @@ export default function StationClient(props: {
       setLoading(false);
     }
   }
+
+  const canRedeem = pinState === "has";
+  const needPin = pinState === "new" || (canRedeem && usePoints && (points ?? 0) > 0);
+  const pinMissing = needPin && !/^\d{4}$/.test(pin);
 
   const isExtend = !!props.busy;
   const stationNo = props.station.code.replace(/\D/g, "") || props.station.code;
@@ -135,9 +149,40 @@ export default function StationClient(props: {
                 Punya {points} poin
                 {points > 0 && <span className="text-ink/50">· Rp{props.loyalty.pointValueRupiah}/poin</span>}
               </span>
-              {points > 0 && (
+              {points > 0 && canRedeem && (
                 <input type="checkbox" checked={usePoints} onChange={(e) => setUsePoints(e.target.checked)} className="size-5 accent-[var(--accent)]" aria-label="Pakai poin" />
               )}
+            </motion.label>
+          )}
+        </AnimatePresence>
+        <AnimatePresence>
+          {pinState === "cashier" && (
+            <motion.p initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="px-1 text-[13px] text-ink/70">
+              Poin tetap bertambah. Untuk memakai poin, minta kasir buatkan PIN poin dulu.
+            </motion.p>
+          )}
+          {needPin && (
+            <motion.label
+              key={pinState}
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              className="glass rounded-card block overflow-hidden px-4 py-3"
+            >
+              <span className="flex items-center gap-1.5 text-[13px] text-ink/70">
+                <Lock className="size-3.5" />
+                {pinState === "new" ? "Buat PIN poin 4 angka (dipakai saat tukar poin)" : "PIN poin kamu"}
+              </span>
+              <input
+                type="password"
+                inputMode="numeric"
+                autoComplete={pinState === "new" ? "new-password" : "current-password"}
+                maxLength={4}
+                placeholder="••••"
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                className="tabular mt-1 h-10 w-full bg-transparent text-[22px] tracking-[0.5em] outline-none placeholder:text-ink/30"
+              />
             </motion.label>
           )}
         </AnimatePresence>
@@ -161,7 +206,7 @@ export default function StationClient(props: {
               {q && q.discount > 0 && <span className="block text-xs text-good">Hemat {formatRupiah(q.discount)} dari poin</span>}
             </span>
           </div>
-          <Button size="lg" onClick={pay} loading={loading} disabled={!pkg || !props.token} className="w-full">
+          <Button size="lg" onClick={pay} loading={loading} disabled={!pkg || !props.token || pinMissing} className="w-full">
             <QrCode className="size-5" />
             Bayar pakai QRIS
           </Button>
