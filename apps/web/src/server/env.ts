@@ -16,7 +16,10 @@ export const env = {
     return isProd;
   },
   get appUrl() {
-    return (process.env.APP_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000").replace(/\/$/, "");
+    // Di Vercel, kalau APP_URL kosong, pakai alamat produksi bawaan Vercel (mis. ps-billing.vercel.app).
+    const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    const fallback = vercelProd ? `https://${vercelProd}` : "http://localhost:3000";
+    return (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || fallback).replace(/\/$/, "");
   },
   get databaseUrl() {
     return process.env.DATABASE_URL ?? null;
