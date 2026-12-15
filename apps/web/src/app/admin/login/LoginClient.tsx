@@ -28,14 +28,14 @@ export default function LoginClient({ demo }: { demo: boolean }) {
     }
   }
 
-  const input = "h-12 w-full rounded-2xl bg-white/8 px-4 text-[17px] outline-none ring-ios-blue/60 placeholder:text-ink/30 focus:ring-2";
+  const input = "h-12 w-full rounded-card border border-line bg-surface px-4 text-[17px] outline-none ring-[var(--focus)] placeholder:text-ink/30 focus:ring-2";
   return (
     <main className="grid min-h-dvh place-items-center px-5">
       <div className="w-full max-w-sm">
-        <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring} className="mx-auto mb-6 grid size-20 place-items-center rounded-[24px] bg-gradient-to-br from-ios-blue to-ios-purple shadow-xl shadow-ios-blue/30">
+        <motion.div initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={spring} aria-pressed="true" className="tile mx-auto mb-6 grid size-20 place-items-center">
           <Gamepad2 className="size-10" />
         </motion.div>
-        <h1 className="mb-1 text-center text-[28px] font-bold tracking-tight">PS Corner</h1>
+        <h1 className="title-thin mb-1 text-center text-[32px]">Masuk staf</h1>
         <p className="mb-6 text-center text-ink/60">Dashboard kasir & admin</p>
         <Card>
           <form onSubmit={submit} className="space-y-3">

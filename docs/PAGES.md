@@ -14,32 +14,37 @@ Centang `[x]` = sudah jadi & ada tesnya. Update file ini di setiap commit yang m
 ## Sprint 1 — Jalur demo inti (15–20 Des)
 | # | Halaman | URL | Isi | Status |
 |---|---|---|---|---|
-| 1 | Halaman unit | `/s/[kode]` | Dibuka dari QR TV. Pilih paket, isi no. HP (opsional, untuk poin), tukar poin, tombol bayar | [ ] |
-| 2 | Bayar QRIS | `/o/[kode-order]` | QR QRIS, hitung mundur 15 menit, status otomatis berubah saat lunas, tombol simulasi (sandbox) | [ ] |
-| 3 | Timer main | `/play/[sesi]` | Hitung mundur besar, pengingat 10/5/1 menit (notif + getar), tombol perpanjang (bottom sheet) | [ ] |
-| 4 | Layar TV (web) | `/tv` | Simulator layar kunci TV: kode pairing, QR unit, buka saat lunas, popup pengingat, PIN admin | [ ] |
-| 5 | Login staf | `/admin/login` | Username + password, rate limit 5x salah | [ ] |
-| 6 | Dashboard unit | `/admin` | Kartu tiap unit live: sisa waktu, status TV online, mulai/tambah/stop tunai | [ ] |
+| 1 | Halaman unit | `/s/[kode]` | Dibuka dari QR TV. Pilih paket, isi no. HP (opsional, untuk poin), tukar poin, tombol bayar | [x] |
+| 2 | Bayar QRIS | `/o/[kode-order]` | QR QRIS, hitung mundur 15 menit, status otomatis berubah saat lunas, tombol simulasi (sandbox) | [x] |
+| 3 | Timer main | `/play/[sesi]` | Hitung mundur besar, pengingat 10/5/1 menit (notif + getar), tombol perpanjang (bottom sheet) | [x] |
+| 4 | Layar TV (web) | `/tv` | Simulator layar kunci TV: kode pairing, QR unit, buka saat lunas, popup pengingat, PIN admin | [x] |
+| 5 | Login staf | `/admin/login` | Username + password, rate limit 5x salah | [x] |
+| 6 | Dashboard unit | `/admin` | Kartu tiap unit live: sisa waktu, status TV online, mulai/tambah/stop tunai | [x] |
 
 ## Sprint 2 — Operasional kasir (21–25 Des)
 | # | Halaman | URL | Isi | Status |
 |---|---|---|---|---|
-| 7 | Transaksi | `/admin/transaksi` | Daftar order per hari, total QRIS/tunai, order "perlu ditinjau" | [ ] |
-| 8 | Paket & harga | `/admin/paket` | Tambah/ubah/nonaktifkan paket | [ ] |
-| 9 | Member & poin | `/admin/member` | Daftar member, poin, total main | [ ] |
-| 10 | Pasang TV | `/admin/tv` | Masukkan kode pairing, pilih unit, cabut TV | [ ] |
-| 11 | Aplikasi TV Android | `apps/tv` | Kiosk Kotlin: overlay kunci, pindah HDMI, PIN admin | [ ] |
+| 7 | Transaksi | `/admin/transaksi` | Daftar order per hari, total QRIS/tunai, order "perlu ditinjau" | [x] |
+| 8 | Paket & harga | `/admin/paket` | Tambah/ubah/nonaktifkan paket | [x] |
+| 9 | Member & poin | `/admin/member` | Daftar member, poin, total main | [x] |
+| 10 | Pasang TV | `/admin/tv` | Masukkan kode pairing, pilih unit, cabut TV | [x] |
+| 11 | Aplikasi TV Android | `apps/tv` | Kiosk Kotlin: overlay kunci, pindah HDMI, PIN admin | [ ] ditunda (fokus web dulu) |
 
 ## Sprint 3 — Modul tambahan skripsi (26–29 Des)
 | # | Halaman | URL | Isi | Status |
 |---|---|---|---|---|
-| 12 | Stok & pembelian | `/admin/stok` | Barang, jual, PO ke supplier, terima PO, stok menipis | [ ] |
-| 13 | Laporan | `/admin/laporan` | Ringkasan bulanan, unduh PDF, kirim email ke owner | [ ] |
-| 14 | Audit log | `/admin/audit` | Semua aksi kasir, pembayaran, TV, PIN | [ ] |
-| 15 | Pengaturan | `/admin/pengaturan` | PIN TV, aturan poin, email owner | [ ] |
+| 12 | Stok & pembelian | `/admin/stok` | Barang, jual, PO ke supplier, terima PO, stok menipis | [x] |
+| 13 | Laporan | `/admin/laporan` | Ringkasan bulanan, unduh PDF, kirim email ke owner | [x] |
+| 14 | Audit log | `/admin/audit` | Semua aksi kasir, pembayaran, TV, PIN | [x] |
+| 15 | Pengaturan | `/admin/pengaturan` | PIN TV, aturan poin, email owner, pilihan tampilan A/B/C | [x] |
 
 ## Rilis (30–31 Des)
 - [ ] Push ke GitHub (repo privat) — menunggu akun tersambung
 - [ ] Supabase project + migrasi — menunggu persetujuan (bisa berbiaya)
 - [ ] Deploy Vercel + Midtrans sandbox key
 - [ ] Uji di TV TCL klien
+
+## Cara cek cepat
+- `pnpm --filter web test` : 25 tes logika (billing, TV, stok, laporan, halaman admin)
+- `pnpm --filter web build && next start`, lalu `BASE=http://localhost:3000 node apps/web/scripts/smoke.mjs` : 36 cek jalan ujung ke ujung lewat HTTP (scan QR, bayar, TV terbuka, tambah waktu, poin, semua halaman admin, PDF, tema)
+- Pratinjau tema: `/tema?pilih=b` atau `/tema?pilih=c` (hanya di perangkat itu), `/tema?pilih=x` untuk kembali

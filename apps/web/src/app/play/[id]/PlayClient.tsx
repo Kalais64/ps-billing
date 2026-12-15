@@ -104,7 +104,7 @@ export default function PlayClient({ initial, packages }: { initial: SessionView
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: -100, opacity: 0 }}
             transition={spring}
-            className="glass fixed top-[max(0.75rem,env(safe-area-inset-top))] z-50 flex w-[calc(100%-1.5rem)] max-w-md items-center gap-3 rounded-[22px] px-4 py-3"
+            className="glass fixed top-[max(0.75rem,env(safe-area-inset-top))] z-50 flex w-[calc(100%-1.5rem)] max-w-md items-center gap-3 rounded-card px-4 py-3"
             onClick={() => setSheet(true)}
           >
             <span className="grid size-9 place-items-center rounded-xl bg-ios-orange"><BellRing className="size-5 text-black" /></span>
@@ -166,7 +166,7 @@ export default function PlayClient({ initial, packages }: { initial: SessionView
               whileTap={{ scale: 0.98 }}
               disabled={!!loading}
               onClick={() => extend(p)}
-              className="flex w-full items-center justify-between rounded-2xl bg-white/6 px-4 py-4 text-left"
+              className="flex w-full items-center justify-between rounded-card bg-surface px-4 py-4 text-left"
             >
               <span className="text-[17px] font-medium">+ {p.name}</span>
               <span className="tabular text-[15px] text-ink/60">{loading === p.id ? "…" : formatRupiah(p.price)}</span>

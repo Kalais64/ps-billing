@@ -6,9 +6,8 @@ import QRCode from "qrcode";
 
 export const spring = { type: "spring", stiffness: 420, damping: 32, mass: 0.8 } as const;
 
-export function cx(...c: (string | false | null | undefined)[]) {
-  return c.filter(Boolean).join(" ");
-}
+import { cx } from "@/lib/cx";
+export { cx };
 
 export function Card({ className, children, ...rest }: HTMLMotionProps<"div">) {
   return (

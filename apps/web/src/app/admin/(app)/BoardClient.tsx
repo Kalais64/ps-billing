@@ -119,7 +119,7 @@ function Stat({ label, value, tone, icon }: { label: string; value: string; tone
   );
 }
 
-const inputCls = "h-11 w-full rounded-xl bg-white/8 px-3.5 text-[15px] outline-none ring-ios-blue/60 placeholder:text-ink/30 focus:ring-2";
+const inputCls = "h-11 w-full rounded-[10px] border border-line bg-surface px-3.5 text-[15px] outline-none ring-[var(--focus)] placeholder:text-ink/30 focus:ring-2";
 
 function SellSheet({ item, packages, canCustom, onClose, onDone }: { item: StationBoardItem | null; packages: Pkg[]; canCustom: boolean; onClose: () => void; onDone: () => void }) {
   const [pkg, setPkg] = useState<string | null>(null);
@@ -158,8 +158,8 @@ function SellSheet({ item, packages, canCustom, onClose, onDone }: { item: Stati
         {!custom && (
           <div className="grid grid-cols-2 gap-2">
             {packages.map((p) => (
-              <motion.button whileTap={{ scale: 0.97 }} key={p.id} onClick={() => setPkg(p.id)}
-                className={cx("rounded-2xl px-4 py-3 text-left transition-colors", pkg === p.id ? "bg-ios-blue text-white" : "bg-white/6")}>
+              <motion.button whileTap={{ scale: 0.97 }} key={p.id} onClick={() => setPkg(p.id)} aria-pressed={pkg === p.id}
+                className={cx("tile px-4 py-3 text-left")}>
                 <p className="font-semibold">{p.name}</p>
                 <p className="tabular text-sm opacity-70">{formatRupiah(p.price)}</p>
               </motion.button>
@@ -211,7 +211,7 @@ function StopSheet({ item, onClose, onDone }: { item: StationBoardItem | null; o
       <p className="mb-3 text-[15px] text-ink/60">TV akan langsung terkunci. Sisa waktu tidak dikembalikan otomatis.</p>
       <div className="mb-3 flex flex-wrap gap-2">
         {["Pelanggan selesai lebih awal", "Pindah unit", "Masalah teknis"].map((r) => (
-          <button key={r} onClick={() => setReason(r)} className={cx("rounded-full px-3 py-1.5 text-sm", reason === r ? "bg-ios-blue" : "bg-white/8")}>{r}</button>
+          <button key={r} onClick={() => setReason(r)} className={cx("rounded-btn px-3 py-1.5 text-sm", reason === r ? "btn-cta" : "bg-surface-2")}>{r}</button>
         ))}
       </div>
       <input className={inputCls} placeholder="Alasan (wajib)" value={reason} onChange={(e) => setReason(e.target.value)} />
