@@ -106,6 +106,10 @@ for (const p of ["/admin", "/admin/transaksi", "/admin/paket", "/admin/member", 
   r = await req(p, { auth: true });
   check(`halaman ${p}`, r.status === 200 && !r.data.includes("Terjadi kesalahan"), String(r.status));
 }
+for (const p of ["/", "/tv", "/admin/login"]) {
+  r = await req(p);
+  check(`halaman publik ${p}`, r.status === 200 && !r.data.includes("Terjadi kesalahan"), String(r.status));
+}
 r = await req("/admin/transaksi");
 check("admin tanpa login dialihkan", r.status === 307 || r.status === 302 || r.status === 303, String(r.status));
 const period = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7);
@@ -113,6 +117,17 @@ r = await req(`/api/admin/report-pdf?p=${period}`, { auth: true });
 check("unduh PDF laporan", r.status === 200 && r.data instanceof Uint8Array && String.fromCharCode(...r.data.slice(0, 4)) === "%PDF");
 r = await req(`/admin/audit`, { auth: true });
 check("audit mencatat order & TV", r.data.includes("order created") && r.data.includes("tv paired"));
+
+// 8b. Kasir: halaman kasir terbuka, halaman admin tertutup
+cookie = "";
+r = await req("/api/admin/login", { method: "POST", body: { username: "kasir", password: "kasir12345" } });
+check("login kasir", r.status === 200 && !!cookie, JSON.stringify(r.data));
+for (const p of ["/admin", "/admin/transaksi", "/admin/member", "/admin/stok", "/admin/staf"]) {
+  r = await req(p, { auth: true });
+  check(`kasir buka ${p}`, r.status === 200 && !r.data.includes("Terjadi kesalahan"), String(r.status));
+}
+r = await req("/admin/pengaturan", { auth: true });
+check("kasir tidak bisa buka pengaturan", r.status !== 200 || !r.data.includes("PIN admin TV"), String(r.status));
 
 // 9. Tema
 r = await req("/tema?pilih=c&ke=/");
