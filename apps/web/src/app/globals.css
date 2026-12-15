@@ -1,0 +1,61 @@
+@import "tailwindcss";
+
+/* Design token gaya iOS (dark). Warna sistem Apple: blue, green, orange, red. */
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, monospace;
+  --color-ios-blue: #0a84ff;
+  --color-ios-green: #30d158;
+  --color-ios-orange: #ff9f0a;
+  --color-ios-red: #ff453a;
+  --color-ios-purple: #bf5af2;
+  --color-ios-gray: #8e8e93;
+  --color-ink: #f5f5f7;
+  --color-surface: #1c1c1e;
+  --color-surface-2: #2c2c2e;
+  --radius-ios: 22px;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: #000;
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Latar: gradasi lembut bergerak pelan, seperti wallpaper iOS */
+.ios-wallpaper {
+  position: fixed;
+  inset: -20%;
+  z-index: -1;
+  background:
+    radial-gradient(40% 35% at 20% 15%, rgba(10, 132, 255, 0.35), transparent 70%),
+    radial-gradient(35% 30% at 85% 25%, rgba(191, 90, 242, 0.28), transparent 70%),
+    radial-gradient(45% 40% at 60% 90%, rgba(48, 209, 88, 0.18), transparent 70%),
+    #000;
+  filter: blur(20px);
+  animation: drift 24s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(-3%, 2%, 0) scale(1.06); }
+}
+
+/* Kartu kaca (glass) */
+.glass {
+  background: rgba(28, 28, 30, 0.62);
+  backdrop-filter: saturate(180%) blur(24px);
+  -webkit-backdrop-filter: saturate(180%) blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ios-wallpaper { animation: none; }
+}
