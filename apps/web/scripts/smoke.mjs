@@ -102,7 +102,7 @@ r = await req("/api/orders", { method: "POST", body: { stationCode: st.code, ses
 check("tukar poin dengan PIN benar", r.status === 200 && !!r.data.orderCode, JSON.stringify(r.data));
 
 // 8. Halaman admin
-for (const p of ["/admin", "/admin/transaksi", "/admin/paket", "/admin/member", "/admin/tv", "/admin/stok", "/admin/laporan", "/admin/audit", "/admin/pengaturan"]) {
+for (const p of ["/admin", "/admin/transaksi", "/admin/paket", "/admin/member", "/admin/tv", "/admin/stok", "/admin/laporan", "/admin/audit", "/admin/pengaturan", "/admin/staf"]) {
   r = await req(p, { auth: true });
   check(`halaman ${p}`, r.status === 200 && !r.data.includes("Terjadi kesalahan"), String(r.status));
 }

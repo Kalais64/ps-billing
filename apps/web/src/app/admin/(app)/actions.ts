@@ -10,6 +10,7 @@ import { UserError } from "@/server/errors";
 import { adjustStock, createPurchaseOrder, receivePurchaseOrder, saveProduct, sellProduct } from "@/server/inventory";
 import * as m from "@/server/manage";
 import { setMemberPin } from "@/server/memberPin";
+import * as staffMod from "@/server/staff";
 import { sendMonthlyReport } from "@/server/reports";
 import { pairTv, revokeTv } from "@/server/tv";
 
@@ -198,5 +199,32 @@ export async function saveThemeAction(_: ActionResult, fd: FormData) {
     await m.saveTheme(db, s, str(fd, "theme"));
     revalidatePath("/", "layout");
     return "Tampilan diganti untuk semua layar";
+  });
+}
+
+// ---------- Staf & akun ----------
+export async function createStaffAction(_: ActionResult, fd: FormData) {
+  return run("admin", "/admin/staf", async (db, s) => {
+    await staffMod.createStaff(db, s, { username: str(fd, "username"), name: str(fd, "name"), role: str(fd, "role"), password: String(fd.get("password") ?? "") });
+    return "Akun dibuat";
+  });
+}
+export async function setStaffActiveAction(_: ActionResult, fd: FormData) {
+  return run("admin", "/admin/staf", async (db, s) => {
+    const on = str(fd, "active") === "1";
+    await staffMod.setStaffActive(db, s, str(fd, "id"), on);
+    return on ? "Akun diaktifkan" : "Akun dinonaktifkan";
+  });
+}
+export async function resetStaffPasswordAction(_: ActionResult, fd: FormData) {
+  return run("admin", "/admin/staf", async (db, s) => {
+    await staffMod.resetStaffPassword(db, s, str(fd, "id"), String(fd.get("password") ?? ""));
+    return "Password diganti";
+  });
+}
+export async function changeOwnPasswordAction(_: ActionResult, fd: FormData) {
+  return run("cashier", "/admin/staf", async (db, s) => {
+    await staffMod.changeOwnPassword(db, s, String(fd.get("current") ?? ""), String(fd.get("next") ?? ""));
+    return "Password kamu sudah diganti";
   });
 }

@@ -9,7 +9,7 @@ Centang `[x]` = sudah jadi & ada tesnya. Update file ini di setiap commit yang m
 - [x] Skema database 17 tabel + RLS + audit log append-only (`supabase/migrations/0001_init.sql`)
 - [x] Logika harga, poin, sesi, pengingat, token QR (`packages/shared`)
 - [x] Adapter pembayaran: mock (sandbox lokal) sudah diuji; Midtrans QRIS sudah ditulis tapi belum dicoba dengan key sandbox asli (`apps/web/src/server/payments`)
-- [x] Layanan billing, TV, stok, laporan + tes otomatis (33 tes web + 14 tes logika bersama)
+- [x] Layanan billing, TV, stok, laporan + tes otomatis (36 tes web + 14 tes logika bersama)
 
 ## Sprint 1 — Jalur demo inti (15–20 Des)
 | # | Halaman | URL | Isi | Status |
@@ -36,6 +36,7 @@ Centang `[x]` = sudah jadi & ada tesnya. Update file ini di setiap commit yang m
 | 12 | Stok & pembelian | `/admin/stok` | Barang, jual, PO ke supplier, terima PO, stok menipis | [x] |
 | 13 | Laporan | `/admin/laporan` | Ringkasan bulanan, unduh PDF, kirim email ke owner | [x] |
 | 14 | Audit log | `/admin/audit` | Semua aksi kasir, pembayaran, TV, PIN | [x] |
+| 16 | Staf & akun | `/admin/staf` | Owner kelola admin+kasir, admin kelola kasir; tambah, nonaktifkan, ganti password; semua staf bisa ganti password sendiri | [x] |
 | 15 | Pengaturan | `/admin/pengaturan` | PIN TV, aturan poin, email owner, pilihan tampilan A/B/C | [x] |
 
 ## Rilis (30–31 Des)
@@ -45,6 +46,6 @@ Centang `[x]` = sudah jadi & ada tesnya. Update file ini di setiap commit yang m
 - [ ] Uji di TV TCL klien
 
 ## Cara cek cepat
-- `pnpm --filter web test` : 33 tes (billing, TV, PIN poin, stok, laporan, halaman admin); `pnpm --filter @ps/shared test` 14 tes
-- `pnpm --filter web build && next start`, lalu `BASE=http://localhost:3000 node apps/web/scripts/smoke.mjs` : 40 cek jalan ujung ke ujung lewat HTTP (scan QR, bayar, TV terbuka, tambah waktu, poin + PIN, semua halaman admin, PDF, tema)
+- `pnpm --filter web test` : 36 tes (billing, TV, PIN poin, staf, stok, laporan, halaman admin); `pnpm --filter @ps/shared test` 14 tes
+- `pnpm --filter web build && next start`, lalu `BASE=http://localhost:3000 node apps/web/scripts/smoke.mjs` : 41 cek jalan ujung ke ujung lewat HTTP (scan QR, bayar, TV terbuka, tambah waktu, poin + PIN, semua halaman admin, PDF, tema)
 - Pratinjau tema: `/tema?pilih=b` atau `/tema?pilih=c` (hanya di perangkat itu), `/tema?pilih=x` untuk kembali

@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3, Boxes, ClipboardList, Gamepad2, LayoutGrid, LogOut, Receipt, Settings, Tag, Tv, Users } from "lucide-react";
+import { BarChart3, Boxes, ClipboardList, Gamepad2, LayoutGrid, LogOut, Receipt, Settings, Tag, Tv, UserCog, Users } from "lucide-react";
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -17,6 +17,7 @@ const NAV = [
   { href: "/admin/laporan", label: "Laporan", icon: BarChart3, admin: true },
   { href: "/admin/audit", label: "Audit", icon: ClipboardList, admin: true },
   { href: "/admin/pengaturan", label: "Pengaturan", icon: Settings, admin: true },
+  { href: "/admin/staf", label: "Staf & akun", icon: UserCog, admin: false },
 ];
 
 const ROLE: Record<string, string> = { owner: "Owner", admin: "Admin", cashier: "Kasir" };
