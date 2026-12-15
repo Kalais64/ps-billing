@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui";
 import { cx } from "@/lib/cx";
 import { requireStaff } from "@/server/auth";
 import { getDb } from "@/server/db";
-import { listOrders, wibToday } from "@/server/manage";
+import { cashRecap, listOrders, wibToday } from "@/server/manage";
 import { resolveReviewAction } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +24,10 @@ export default async function TransaksiPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const day = /^\d{4}-\d{2}-\d{2}$/.test(sp.tgl ?? "") ? sp.tgl! : wibToday();
   const filter = sp.f === "paid" || sp.f === "review" ? sp.f : "all";
-  const { items, totals } = await listOrders(await getDb(), day, filter);
+  const db = await getDb();
+  const [{ items, totals }, recapAll] = await Promise.all([listOrders(db, day, filter), cashRecap(db, day)]);
+  // Kasir hanya melihat rekap kasnya sendiri.
+  const recap = staff.role === "cashier" ? recapAll.filter((r) => r.staff_id === staff.id) : recapAll;
   const canResolve = staff.role !== "cashier";
   const tab = (f: string, label: string) => (
     <Link
@@ -54,6 +57,19 @@ export default async function TransaksiPage({ searchParams }: { searchParams: Pr
         <Stat label="Transaksi lunas" value={totals.count} />
         <Stat label="Perlu ditinjau" value={totals.review} tone={totals.review ? "warn" : undefined} />
       </div>
+      <Section title="Rekap kas per kasir (tutup shift)" className="mb-5">
+        <Table head={["Staf", "Sewa tunai", "Jual barang", "Uang di laci"]} empty={!recap.length}>
+          {recap.map((r) => (
+            <tr key={r.staff_id}>
+              <td className="font-medium">{r.name} <span className="text-ink/55">@{r.username}</span></td>
+              <td className="tabular">{formatRupiah(r.rental)} <span className="text-ink/55">({r.rental_count})</span></td>
+              <td className="tabular">{formatRupiah(r.goods)} <span className="text-ink/55">({r.goods_count})</span></td>
+              <td className="tabular font-semibold">{formatRupiah(r.total)}</td>
+            </tr>
+          ))}
+        </Table>
+        <p className="mt-3 text-xs text-ink/60">Hitung uang tunai di laci saat ganti shift. Kalau beda dengan angka ini, cek transaksi dan audit log.</p>
+      </Section>
       <Section right={<div className="flex gap-2">{tab("all", "Semua")}{tab("paid", "Lunas")}{tab("review", "Perlu ditinjau")}</div>}>
         <Table head={["Waktu", "Kode", "Unit", "Jenis", "Member", "Bayar", "Status"]} empty={!items.length}>
           {items.map((o) => (

@@ -64,6 +64,33 @@ export async function listOrders(q: Db, day: string, filter: "all" | "paid" | "r
   };
 }
 
+/**
+ * Rekap kas per staf untuk satu hari (WIB): sewa tunai yang dicatat staf + penjualan barang di kasir.
+ * Dipakai untuk tutup shift: uang di laci harus sama dengan total ini.
+ */
+export async function cashRecap(q: Db, day: string) {
+  const { start, end } = wibDayRange(day);
+  const rows = await q.query<{ staff_id: string; username: string; name: string; rental: number; rental_count: number; goods: number; goods_count: number }>(
+    `with r as (
+       select created_by as staff_id, sum(amount)::int as rental, count(*)::int as rental_count
+       from orders where method = 'cash' and status = 'paid' and created_by is not null and paid_at >= $1 and paid_at < $2
+       group by created_by
+     ), g as (
+       select staff_id, sum(-qty_delta * coalesce(unit_price, 0))::int as goods, count(*)::int as goods_count
+       from stock_movements where reason = 'sale' and staff_id is not null and created_at >= $1 and created_at < $2
+       group by staff_id
+     )
+     select s.id as staff_id, s.username, s.name,
+            coalesce(r.rental, 0) as rental, coalesce(r.rental_count, 0) as rental_count,
+            coalesce(g.goods, 0) as goods, coalesce(g.goods_count, 0) as goods_count
+     from staff s left join r on r.staff_id = s.id left join g on g.staff_id = s.id
+     where r.staff_id is not null or g.staff_id is not null
+     order by s.username`,
+    [start, end],
+  );
+  return rows.map((r) => ({ ...r, total: r.rental + r.goods }));
+}
+
 // ---------- Paket ----------
 export async function savePackage(q: Db, staff: Actor, p: { id?: string | null; name: string; minutes: number; price: number; sort?: number }) {
   const name = p.name.trim();
@@ -156,6 +183,18 @@ export async function saveStation(q: Db, staff: Actor, s: { id?: string | null; 
     throw new UserError("Kode unit sudah dipakai");
   }
   await audit(q, staffActor(staff), s.id ? "station_updated" : "station_created", { type: "station", id: code });
+}
+
+/** Nonaktifkan unit rusak/servis: tidak bisa dipesan, TV tetap terkunci. Tidak boleh saat sesi masih jalan. */
+export async function setStationActive(q: Db, staff: Actor, id: string, active: boolean) {
+  const st = await one<{ code: string }>(q, `select code from stations where id = $1`, [id]);
+  if (!st) throw new UserError("Unit tidak ditemukan", 404);
+  if (!active) {
+    const running = await one<{ id: string }>(q, `select id from sessions where station_id = $1 and status = 'active'`, [id]);
+    if (running) throw new UserError("Unit masih dipakai. Hentikan sesinya dulu di dashboard.");
+  }
+  await q.query(`update stations set active = $2 where id = $1`, [id, active]);
+  await audit(q, staffActor(staff), active ? "station_enabled" : "station_disabled", { type: "station", id: st.code });
 }
 
 // ---------- Pengaturan ----------

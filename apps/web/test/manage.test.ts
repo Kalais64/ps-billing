@@ -41,6 +41,40 @@ describe("halaman admin: paket, member, unit, pengaturan", () => {
     expect((await m.listStations(db)).map((s) => s.code)).toContain("PS-04");
   });
 
+  it("unit: ganti nama, nonaktifkan (ditolak saat sesi jalan), pesan di unit nonaktif ditolak", async () => {
+    const st = (await m.listStations(db)).find((x) => x.code === "PS-01")!;
+    await m.saveStation(db, owner, { id: st.id, code: "PS-01", name: "PS5 Pojok" });
+    expect((await m.listStations(db)).find((x) => x.id === st.id)!.name).toBe("PS5 Pojok");
+    await db.query(`insert into sessions (station_id, started_at, ends_at, source) values ($1, now(), now() + interval '1 hour', 'cashier')`, [st.id]);
+    await expect(m.setStationActive(db, owner, st.id, false)).rejects.toThrow(/masih dipakai/);
+    await db.query(`update sessions set status = 'stopped' where station_id = $1`, [st.id]);
+    await m.setStationActive(db, owner, st.id, false);
+    expect((await m.listStations(db)).find((x) => x.id === st.id)!.active).toBe(false);
+    expect(await one(db, `select 1 from audit_log where action='station_disabled'`)).toBeTruthy();
+    await m.setStationActive(db, owner, st.id, true);
+    expect((await m.listStations(db)).find((x) => x.id === st.id)!.active).toBe(true);
+  });
+
+  it("rekap kas per kasir: sewa tunai + jual barang, QRIS tidak ikut", async () => {
+    const kasir = (await one<{ id: string }>(db, `select id from staff where username = 'kasir'`))!;
+    const st = (await m.listStations(db))[0]!;
+    const day = m.wibToday();
+    const ins = (amount: number, method: string, by: string | null) =>
+      db.query(
+        `insert into orders (code, station_id, kind, minutes, subtotal, amount, method, provider, status, created_by, paid_at)
+         values ($1,$2,'start',60,$3,$3,$4,$5,'paid',$6, now())`,
+        [`T${Math.random().toString(36).slice(2, 8)}`, st.id, amount, method, method === "cash" ? "cash" : "mock", by],
+      );
+    await ins(15000, "cash", kasir.id);
+    await ins(20000, "cash", kasir.id);
+    await ins(30000, "qris", null);
+    const prod = (await one<{ id: string }>(db, `insert into products (sku, name, category, price, stock) values ('AQ', 'Air', 'minuman', 5000, 10) returning id`))!;
+    await db.query(`insert into stock_movements (product_id, qty_delta, reason, unit_price, staff_id) values ($1, -2, 'sale', 5000, $2)`, [prod.id, kasir.id]);
+    const recap = await m.cashRecap(db, day);
+    expect(recap).toHaveLength(1);
+    expect(recap[0]).toMatchObject({ username: "kasir", rental: 35000, rental_count: 2, goods: 10000, total: 45000 });
+  });
+
   it("pengaturan: PIN TV di-hash, email & poin divalidasi, tema", async () => {
     await expect(m.setTvPin(db, owner, "12")).rejects.toThrow(/PIN/);
     await m.setTvPin(db, owner, "135790");

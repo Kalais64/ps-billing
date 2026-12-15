@@ -97,8 +97,16 @@ export async function revokeTvAction(_: ActionResult, fd: FormData) {
 }
 export async function saveStationAction(_: ActionResult, fd: FormData) {
   return run("admin", "/admin/tv", async (db, s) => {
-    await m.saveStation(db, s, { code: str(fd, "code"), name: str(fd, "name") });
-    return "Unit ditambahkan";
+    const id = str(fd, "id") || null;
+    await m.saveStation(db, s, { id, code: str(fd, "code"), name: str(fd, "name") });
+    return id ? "Unit disimpan" : "Unit ditambahkan";
+  });
+}
+export async function setStationActiveAction(_: ActionResult, fd: FormData) {
+  return run("admin", "/admin/tv", async (db, s) => {
+    const active = str(fd, "active") === "1";
+    await m.setStationActive(db, s, str(fd, "id"), active);
+    return active ? "Unit aktif lagi" : "Unit dinonaktifkan. TV tetap terkunci dan QR-nya tidak bisa dipakai pesan.";
   });
 }
 

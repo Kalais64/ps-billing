@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui";
 import { requireStaff } from "@/server/auth";
 import { getDb } from "@/server/db";
 import { listStations, listTvDevices } from "@/server/manage";
-import { pairTvAction, revokeTvAction, saveStationAction } from "../actions";
+import { pairTvAction, revokeTvAction, saveStationAction, setStationActiveAction } from "../actions";
 
 export const dynamic = "force-dynamic";
 
@@ -46,6 +46,7 @@ export default async function TvPage() {
             </ActionForm>
           </Section>
         </div>
+        <div className="space-y-4">
         <Section title="TV terpasang">
           <Table head={["Unit", "Perangkat", "Status", "Terakhir aktif", ""]} empty={!tvs.length}>
             {tvs.map((t) => (
@@ -65,6 +66,36 @@ export default async function TvPage() {
           </Table>
           <p className="mt-4 text-xs text-ink/60">TV dianggap offline kalau tidak lapor lebih dari 35 detik. Saat offline, layar tetap terkunci kecuali sesi yang sudah berjalan.</p>
         </Section>
+        <Section title="Daftar unit">
+          <Table head={["Kode", "Nama", "Status", ""]} empty={!stations.length}>
+            {stations.map((s) => (
+              <tr key={s.id}>
+                <td colSpan={2}>
+                  <ActionForm action={saveStationAction} reset={false} className="flex flex-wrap items-center gap-2">
+                    <input type="hidden" name="id" value={s.id} />
+                    <input name="code" defaultValue={s.code} aria-label="Kode unit" className={`${inputCls} h-9 w-28`} required />
+                    <input name="name" defaultValue={s.name} aria-label="Nama unit" className={`${inputCls} h-9 w-44`} required />
+                    <Submit tone="ghost" className="h-8 text-xs">Simpan</Submit>
+                  </ActionForm>
+                </td>
+                <td>{s.active ? <Badge tone="green">Aktif</Badge> : <Badge tone="gray">Nonaktif</Badge>}</td>
+                <td>
+                  <ActionForm
+                    action={setStationActiveAction}
+                    reset={false}
+                    confirm={s.active ? `Nonaktifkan ${s.name}? Pelanggan tidak bisa pesan di unit ini sampai diaktifkan lagi.` : undefined}
+                  >
+                    <input type="hidden" name="id" value={s.id} />
+                    <input type="hidden" name="active" value={s.active ? "0" : "1"} />
+                    <Submit tone={s.active ? "danger" : "ghost"} className="h-8 text-xs">{s.active ? "Nonaktifkan" : "Aktifkan"}</Submit>
+                  </ActionForm>
+                </td>
+              </tr>
+            ))}
+          </Table>
+          <p className="mt-4 text-xs text-ink/60">Mengganti kode unit membuat QR lama tidak berlaku. TV terpasang otomatis memakai kode baru.</p>
+        </Section>
+        </div>
       </div>
     </>
   );

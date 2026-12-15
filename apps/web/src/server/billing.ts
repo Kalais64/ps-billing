@@ -499,6 +499,7 @@ export async function cashierSell(
     await sweep(t, now);
     const station = await one<StationRow>(t, `select * from stations where id = $1`, [input.stationId]);
     if (!station) throw new UserError("Unit tidak ditemukan", 404);
+    if (!station.active) throw new UserError("Unit sedang nonaktif. Aktifkan dulu di halaman Pasang TV.");
     let minutes: number;
     let price: number;
     let packageId: string | null = null;

@@ -14,7 +14,7 @@ export interface StationBoardItem {
   needsReview: number;
 }
 
-/** Data papan unit untuk dashboard kasir (dipolling tiap 3 detik). */
+/** Data papan unit untuk dashboard kasir (ditanya tiap 10 detik, langsung setelah aksi kasir). */
 export async function stationBoard(q: Db, now = new Date()): Promise<{ items: StationBoardItem[]; serverNow: string; todayRevenue: number; reviewCount: number }> {
   await sweep(q, now);
   const rows = await q.query<{

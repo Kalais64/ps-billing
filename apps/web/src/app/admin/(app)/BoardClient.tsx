@@ -29,8 +29,8 @@ export default function BoardClient({ initial, packages, canCustom }: { initial:
   }, []);
 
   useEffect(() => {
-    // Hemat kuota server gratis: tanya tiap 5 detik, dan berhenti saat tab tidak dilihat.
-    const p = setInterval(() => { if (!document.hidden) refresh(); }, 5000);
+    // Hemat kuota server gratis: tanya tiap 10 detik (timer jalan sendiri), dan berhenti saat tab tidak dilihat.
+    const p = setInterval(() => { if (!document.hidden) refresh(); }, 10000);
     const t = setInterval(() => setNow(Date.now()), 1000);
     const onVis = () => { if (!document.hidden) refresh(); };
     document.addEventListener("visibilitychange", onVis);
@@ -64,7 +64,7 @@ export default function BoardClient({ initial, packages, canCustom }: { initial:
                   <p className="text-xl font-semibold tracking-tight">{it.name}</p>
                 </div>
                 <div className="flex flex-col items-end gap-1.5">
-                  {it.session ? <Badge tone="green" pulse>Main</Badge> : <Badge>Kosong</Badge>}
+                  {it.session ? <Badge tone="green" pulse>Main</Badge> : it.active ? <Badge>Kosong</Badge> : <Badge tone="red">Nonaktif</Badge>}
                   {it.tv ? (
                     <span className={cx("flex items-center gap-1 text-xs", it.tv.online ? "text-ink/60" : "text-ios-red")}>
                       <Tv className="size-3.5" /> {it.tv.online ? "TV online" : "TV offline"}
@@ -93,7 +93,7 @@ export default function BoardClient({ initial, packages, canCustom }: { initial:
               </div>
 
               <div className="flex gap-2">
-                <Button size="sm" tone={it.session ? "gray" : "blue"} className="flex-1" onClick={() => setSellFor(it)}>
+                <Button size="sm" tone={it.session ? "gray" : "blue"} className="flex-1" disabled={!it.active && !it.session} onClick={() => setSellFor(it)}>
                   {it.session ? <><Plus className="size-4" /> Tambah</> : <><Banknote className="size-4" /> Mulai tunai</>}
                 </Button>
                 {it.session && (
