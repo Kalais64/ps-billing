@@ -29,9 +29,12 @@ export default function BoardClient({ initial, packages, canCustom }: { initial:
   }, []);
 
   useEffect(() => {
-    const p = setInterval(refresh, 3000);
+    // Hemat kuota server gratis: tanya tiap 5 detik, dan berhenti saat tab tidak dilihat.
+    const p = setInterval(() => { if (!document.hidden) refresh(); }, 5000);
     const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => { clearInterval(p); clearInterval(t); };
+    const onVis = () => { if (!document.hidden) refresh(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { clearInterval(p); clearInterval(t); document.removeEventListener("visibilitychange", onVis); };
   }, [refresh]);
 
   const playing = board.items.filter((i) => i.session).length;

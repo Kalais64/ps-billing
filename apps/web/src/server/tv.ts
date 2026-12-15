@@ -71,6 +71,8 @@ export interface TvState {
   session?: { id: string; endsAt: string; remainingSec: number };
   reminder: number | null;
   serverTime: string;
+  /** Saran jeda tanya berikutnya (detik). Cepat hanya saat ada pembayaran menunggu / mau habis, supaya hemat kuota server gratis. */
+  pollAfterSec: number;
 }
 
 export async function tvState(q: Db, device: TvDevice, now = new Date(), appVersion?: string): Promise<TvState> {
@@ -79,7 +81,7 @@ export async function tvState(q: Db, device: TvDevice, now = new Date(), appVers
     now,
     appVersion ?? null,
   ]);
-  const base = { reminder: null, serverTime: now.toISOString() };
+  const base = { reminder: null, serverTime: now.toISOString(), pollAfterSec: 5 };
   if (!device.station_id) {
     let code = device.pairing_code;
     if (!code || !device.pairing_expires || device.pairing_expires <= now) {
@@ -99,7 +101,17 @@ export async function tvState(q: Db, device: TvDevice, now = new Date(), appVers
     [device.station_id],
   );
   if (!station) return { ...base, paired: false, locked: true };
-  const [active, cafe, pkgs] = await Promise.all([getActiveSession(q, device.station_id), getCafe(q), listPackages(q)]);
+  const [active, cafe, pkgs, waiting] = await Promise.all([
+    getActiveSession(q, device.station_id),
+    getCafe(q),
+    listPackages(q),
+    one<{ n: number }>(
+      q,
+      `select count(*)::int as n from orders where station_id = $1 and status = 'pending' and created_at > $2`,
+      [device.station_id, new Date(now.getTime() - 15 * 60_000)],
+    ),
+  ]);
+  const paying = (waiting?.n ?? 0) > 0;
   const token = makeStationToken(env.qrSecret, station.code, now);
   const nowSec = Math.floor(now.getTime() / 1000);
   const common = {
@@ -111,13 +123,15 @@ export async function tvState(q: Db, device: TvDevice, now = new Date(), appVers
     qrRotatesInSec: QR_WINDOW_SEC - (nowSec % QR_WINDOW_SEC),
     serverTime: now.toISOString(),
   };
-  if (!active || !station.active) return { ...common, locked: true, reminder: null };
+  if (!active || !station.active) return { ...common, locked: true, reminder: null, pollAfterSec: paying ? 2 : 10 };
   const rem = remainingSeconds(active.ends_at, now);
   return {
     ...common,
     locked: false,
     session: { id: active.id, endsAt: active.ends_at.toISOString(), remainingSec: rem },
     reminder: activeReminder(rem),
+    // TV menghitung mundur sendiri dari endsAt; tanya cepat hanya saat ada perpanjangan menunggu atau mau habis.
+    pollAfterSec: paying ? 2 : rem <= 75 ? 3 : 15,
   };
 }
 

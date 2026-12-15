@@ -40,8 +40,11 @@ export default function TvClient() {
   const [popup, setPopup] = useState<number | null>(null);
   const lastLocked = useRef<boolean | null>(null);
   const lastReminder = useRef<number | null>(null);
+  const nextAt = useRef(0);
 
   const poll = useCallback(async () => {
+    // Jaga: jangan tanya bertumpuk, dan kalau gagal coba lagi 5 detik kemudian.
+    nextAt.current = Date.now() + 5000;
     let token = loadToken();
     if (!token) {
       const r = await fetch("/api/tv/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deviceName: navigator.userAgent.includes("Android") ? "Android TV" : "Browser TV" }) });
@@ -57,6 +60,7 @@ export default function TvClient() {
         return;
       }
       const s: TvState = await r.json();
+      nextAt.current = Date.now() + Math.min(15, Math.max(2, s.pollAfterSec ?? 2)) * 1000;
       setState(s);
       setOffline(false);
       setOffset(new Date(s.serverTime).getTime() - Date.now());
@@ -67,7 +71,8 @@ export default function TvClient() {
 
   useEffect(() => {
     poll();
-    const p = setInterval(poll, 3000);
+    // Ikuti saran jeda dari server (2-15 detik) supaya hemat kuota gratis.
+    const p = setInterval(() => { if (Date.now() >= nextAt.current) poll(); }, 1000);
     const t = setInterval(() => setNow(Date.now()), 500);
     return () => {
       clearInterval(p);

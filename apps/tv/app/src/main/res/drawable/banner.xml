@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Banner 320x180 untuk launcher Android TV -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <size android:width="320dp" android:height="180dp" />
+            <gradient android:angle="315" android:startColor="#0B2C6B" android:endColor="#020611" />
+        </shape>
+    </item>
+    <item android:left="24dp" android:top="54dp" android:right="236dp" android:bottom="54dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="14dp" />
+            <gradient android:angle="315" android:startColor="#3D7CFF" android:endColor="#123B9A" />
+        </shape>
+    </item>
+</layer-list>

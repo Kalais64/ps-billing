@@ -200,12 +200,15 @@ describe("TV kiosk", () => {
     await pairTv(db, owner, reg.pairingCode, await stationId("PS-01"), T0);
     const dev2 = await authTv(db, reg.deviceToken);
     const locked = await tvState(db, dev2!, T0);
-    expect(locked).toMatchObject({ paired: true, locked: true, station: { code: "PS-01" } });
+    expect(locked).toMatchObject({ paired: true, locked: true, station: { code: "PS-01" }, pollAfterSec: 10 });
     const t = new URL(locked.qrUrl!).searchParams.get("t");
 
     const { orderCode } = await createCustomerOrder(db, { stationCode: "PS-01", stationToken: t, packageId: pkg30 }, T0);
+    // Ada pembayaran menunggu: TV bertanya lebih sering supaya cepat terbuka.
+    expect((await tvState(db, dev2!, T0)).pollAfterSec).toBe(2);
     await payViaWebhook(orderCode, T0);
-    expect(await tvState(db, dev2!, at(1))).toMatchObject({ locked: false, reminder: null });
+    expect(await tvState(db, dev2!, at(1))).toMatchObject({ locked: false, reminder: null, pollAfterSec: 15 });
+    expect((await tvState(db, dev2!, at(29))).pollAfterSec).toBe(3);
     expect((await tvState(db, dev2!, at(21))).reminder).toBe(600);
     expect((await tvState(db, dev2!, at(25))).reminder).toBe(300);
     expect((await tvState(db, dev2!, at(29.5))).reminder).toBe(60);

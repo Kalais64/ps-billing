@@ -38,16 +38,21 @@ export default function PlayClient({ initial, packages }: { initial: SessionView
   useEffect(() => {
     setNotifOk(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
     const tick = setInterval(() => setNow(Date.now()), 250);
-    const poll = setInterval(async () => {
+    const load = async () => {
       const r = await fetch(`/api/sessions/${s.id}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
       if (r) {
         setS(r);
         setOffset(new Date(r.serverNow).getTime() - Date.now());
       }
-    }, 5000);
+    };
+    // Timer jalan sendiri di HP; tanya server hanya saat halaman dilihat (hemat kuota gratis).
+    const poll = setInterval(() => { if (!document.hidden) load(); }, 5000);
+    const onVis = () => { if (!document.hidden) load(); };
+    document.addEventListener("visibilitychange", onVis);
     return () => {
       clearInterval(tick);
       clearInterval(poll);
+      document.removeEventListener("visibilitychange", onVis);
     };
   }, [s.id]);
 

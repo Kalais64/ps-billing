@@ -1,4 +1,5 @@
 import { activeReminder, remainingSeconds } from "@ps/shared";
+import { TV_ONLINE_MS } from "./tvConst";
 import type { Db } from "./db";
 import { sweep } from "./billing";
 
@@ -51,7 +52,7 @@ export async function stationBoard(q: Db, now = new Date()): Promise<{ items: St
         session: r.s_id
           ? { id: r.s_id, endsAt: r.ends_at!.toISOString(), startedAt: r.started_at!.toISOString(), remainingSec: rem, reminder: activeReminder(rem), source: r.source!, memberPhone: r.phone }
           : null,
-        tv: r.tv_id ? { id: r.tv_id, online: !!r.last_seen_at && now.getTime() - r.last_seen_at.getTime() < 20_000, lastSeen: r.last_seen_at?.toISOString() ?? null } : null,
+        tv: r.tv_id ? { id: r.tv_id, online: !!r.last_seen_at && now.getTime() - r.last_seen_at.getTime() < TV_ONLINE_MS, lastSeen: r.last_seen_at?.toISOString() ?? null } : null,
         pendingOrders: r.pending,
         needsReview: r.review,
       };

@@ -28,7 +28,7 @@ Centang `[x]` = sudah jadi & ada tesnya. Update file ini di setiap commit yang m
 | 8 | Paket & harga | `/admin/paket` | Tambah/ubah/nonaktifkan paket | [x] |
 | 9 | Member & poin | `/admin/member` | Daftar member, poin, status PIN (ada/belum/terkunci), buat/ganti PIN di kasir, total main | [x] |
 | 10 | Pasang TV | `/admin/tv` | Masukkan kode pairing, pilih unit, cabut TV | [x] |
-| 11 | Aplikasi TV Android | `apps/tv` | Kiosk Kotlin: overlay kunci, pindah HDMI, PIN admin | [ ] ditunda (fokus web dulu) |
+| 11 | Aplikasi TV Android | `apps/tv` | Kotlin: overlay kunci + QR unit, kode pasang, BACK 5x + PIN admin (dicek server), pindah HDMI, pengingat 10/5/1 menit, tetap terkunci saat offline, jalan sendiri setelah TV menyala | [~] kode jadi + 18 tes logika, belum dicoba di TV TCL |
 
 ## Sprint 3 — Modul tambahan skripsi (26–29 Des)
 | # | Halaman | URL | Isi | Status |

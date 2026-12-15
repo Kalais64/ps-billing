@@ -63,7 +63,7 @@ export default async function TvPage() {
               </tr>
             ))}
           </Table>
-          <p className="mt-4 text-xs text-ink/60">TV dianggap offline kalau tidak lapor lebih dari 20 detik. Saat offline, layar tetap terkunci kecuali sesi yang sudah berjalan.</p>
+          <p className="mt-4 text-xs text-ink/60">TV dianggap offline kalau tidak lapor lebih dari 35 detik. Saat offline, layar tetap terkunci kecuali sesi yang sudah berjalan.</p>
         </Section>
       </div>
     </>

@@ -1,4 +1,5 @@
 import { normalizePhone } from "@ps/shared";
+import { TV_ONLINE_MS } from "./tvConst";
 import { audit } from "./audit";
 import { hashSecret } from "./crypto";
 import { one, type Db } from "./db";
@@ -137,7 +138,7 @@ export async function listTvDevices(q: Db, now = new Date()) {
      where not tv.revoked and tv.station_id is not null
      order by st.sort, st.code`,
   );
-  return rows.map((r) => ({ ...r, online: !!r.last_seen_at && now.getTime() - r.last_seen_at.getTime() < 20_000 }));
+  return rows.map((r) => ({ ...r, online: !!r.last_seen_at && now.getTime() - r.last_seen_at.getTime() < TV_ONLINE_MS }));
 }
 
 export const listStations = (q: Db) =>
