@@ -7,7 +7,7 @@ import type { PaymentProvider, PaymentStatus, StatusResult, WebhookResult } from
  * Sandbox gratis: https://dashboard.sandbox.midtrans.com (isi MIDTRANS_SERVER_KEY).
  * Belum diuji dengan key asli dari environment ini; alur mengikuti dokumentasi Midtrans.
  */
-const baseUrl = () => (env.midtransIsProduction ? "https://api.midtrans.com" : "https://api.sandbox.midtrans.com");
+const baseUrl = () => env.midtransApiBase;
 const authHeader = () => "Basic " + Buffer.from(env.midtransServerKey + ":").toString("base64");
 
 function mapStatus(transactionStatus: string | undefined, fraudStatus: string | undefined): PaymentStatus {
@@ -38,7 +38,13 @@ async function fetchStatus(orderCode: string): Promise<StatusResult> {
     headers: { Authorization: authHeader(), Accept: "application/json" },
     signal: AbortSignal.timeout(STATUS_TIMEOUT_MS),
   });
-  const s = (await res.json()) as Record<string, string>;
+  let s: Record<string, string> = {};
+  try {
+    s = (await res.json()) as Record<string, string>;
+  } catch {
+    throw new Error(`Midtrans status tidak terbaca (HTTP ${res.status})`);
+  }
+  if (res.status >= 500) throw new Error(`Midtrans sedang gangguan (HTTP ${res.status})`);
   return {
     status: mapStatus(s.transaction_status, s.fraud_status),
     grossAmount: s.gross_amount ? Math.round(Number(s.gross_amount)) : null,
@@ -46,14 +52,50 @@ async function fetchStatus(orderCode: string): Promise<StatusResult> {
   };
 }
 
+interface ChargeResponse {
+  status_code?: string;
+  status_message?: string;
+  transaction_id?: string;
+  qr_string?: string;
+  actions?: { name?: string; method?: string; url?: string }[];
+}
+
+/**
+ * Isi QR untuk HP pelanggan. Utamakan qr_string (teks QRIS, digambar sendiri jadi QR).
+ * Kalau Midtrans tidak mengirimnya, pakai gambar QR dari aksi "generate-qr-code"
+ * (alamat https Midtrans, ditampilkan apa adanya sebagai gambar).
+ */
+export function pickQr(body: ChargeResponse): string | null {
+  if (body.qr_string) return body.qr_string;
+  const a = body.actions?.find((x) => x.name === "generate-qr-code") ?? body.actions?.find((x) => x.name === "generate-qr-code-v2");
+  if (a?.url && /^https:\/\/([a-z0-9-]+\.)*midtrans\.com\//i.test(a.url)) return a.url;
+  if (a?.url && !env.isProd && /^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(a.url)) return a.url; // simulator lokal
+  return null;
+}
+
+function webhookUrl(): string | null {
+  const u = env.appUrl;
+  if (!/^https:\/\//.test(u)) return null;
+  return `${u}/api/payments/webhook/midtrans`;
+}
+
 export const midtransProvider: PaymentProvider = {
   name: "midtrans",
   async createQrisCharge({ orderCode, amount, expiresAt }) {
     if (!env.midtransServerKey) throw new Error("MIDTRANS_SERVER_KEY belum diisi");
     const minutes = Math.max(1, Math.round((expiresAt.getTime() - Date.now()) / 60000));
+    const headers: Record<string, string> = {
+      Authorization: authHeader(),
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    };
+    // Kirim alamat notifikasi per transaksi, jadi tidak wajib mengisi "Payment Notification URL" di dashboard
+    // Midtrans. Hanya untuk alamat https publik (Midtrans tidak bisa menjangkau localhost).
+    const notifyUrl = webhookUrl();
+    if (notifyUrl) headers["X-Override-Notification"] = notifyUrl;
     const res = await fetch(`${baseUrl()}/v2/charge`, {
       method: "POST",
-      headers: { Authorization: authHeader(), "Content-Type": "application/json", Accept: "application/json" },
+      headers,
       body: JSON.stringify({
         payment_type: "qris",
         transaction_details: { order_id: orderCode, gross_amount: amount },
@@ -62,11 +104,17 @@ export const midtransProvider: PaymentProvider = {
       }),
       signal: AbortSignal.timeout(CHARGE_TIMEOUT_MS),
     });
-    const body = (await res.json()) as { status_code?: string; transaction_id?: string; qr_string?: string; status_message?: string };
-    if (!res.ok || !body.qr_string || !body.transaction_id) {
+    let body: ChargeResponse = {};
+    try {
+      body = (await res.json()) as ChargeResponse;
+    } catch {
+      /* jawaban bukan JSON -> gagal di bawah */
+    }
+    const qr = pickQr(body);
+    if (!res.ok || !qr || !body.transaction_id) {
       throw new Error(`Midtrans charge gagal: ${body.status_code ?? res.status} ${body.status_message ?? ""}`);
     }
-    return { providerRef: body.transaction_id, qrString: body.qr_string };
+    return { providerRef: body.transaction_id, qrString: qr };
   },
 
   async checkStatus(orderCode) {

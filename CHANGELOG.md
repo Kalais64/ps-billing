@@ -8,6 +8,25 @@ pengembangan (capstone) dan bisa berubah.
   pojok layar TV web, dan di `GET /api/version` (beserta commit).
 - **Aplikasi TV Android**: versi sendiri di `apps/tv/app/build.gradle.kts` (`versionName`).
 
+## [0.5.0] - 2026-12-16 (branch `dev`, belum di main)
+
+### Ditambahkan
+- Simulator Midtrans lokal (`apps/web/scripts/midtrans-sim.mjs`) dan uji E2E 40 cek (`pnpm --filter web e2e`):
+  QRIS lewat jalur Midtrans, notifikasi palsu/dobel/hilang, nominal beda, kadaluarsa, Midtrans gangguan,
+  TV Agent tiruan (pairing, kunci/buka, pengingat 1 menit, kunci sendiri saat habis), PIN admin TV, sesi tunai.
+- GitHub Actions: **CI web** (typecheck, tes, build, E2E) dan **APK TV** (tes core + APK debug/release yang
+  bisa diunduh, tanpa Android Studio).
+- Panduan `docs/UJI-E2E-DAN-SANDBOX.md` (cara uji, cara pasang key sandbox Midtrans di Preview Vercel).
+- 6 tes adapter Midtrans (web 70 tes).
+
+### Diubah
+- Midtrans: alamat notifikasi dikirim per transaksi (`X-Override-Notification`) kalau situs pakai https,
+  jadi tidak wajib diatur di dashboard Midtrans.
+- Midtrans: kalau jawaban charge tidak berisi `qr_string`, HP menampilkan gambar QR dari aksi `generate-qr-code`
+  (hanya dari domain `midtrans.com`).
+- Midtrans: jawaban cek status yang rusak atau 5xx dianggap gangguan (coba lagi), bukan status "tidak dikenal".
+- `MIDTRANS_API_BASE` (khusus uji) untuk mengarahkan ke simulator; diabaikan saat `MIDTRANS_IS_PRODUCTION=1`.
+
 ## [0.4.0] - 2026-12-16 (TV 1.1.0)
 
 ### Ditambahkan

@@ -1,0 +1,40 @@
+# Build APK aplikasi TV otomatis (tanpa Android Studio). Hasilnya diunduh dari tab Actions > run > Artifacts.
+# Jalan saat kode TV berubah, atau manual lewat tombol "Run workflow". Gratis dalam kuota menit Actions.
+name: APK TV
+
+on:
+  push:
+    branches: [main, dev]
+    paths: ["apps/tv/**", ".github/workflows/tv-apk.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/tv
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - run: chmod +x gradlew
+      - name: Tes logika TV (core)
+        run: ./gradlew --no-daemon :core:test
+      - name: Build APK debug + release
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ps-billing-tv-${{ github.sha }}
+          path: |
+            apps/tv/app/build/outputs/apk/debug/*.apk
+            apps/tv/app/build/outputs/apk/release/*.apk
+          retention-days: 30

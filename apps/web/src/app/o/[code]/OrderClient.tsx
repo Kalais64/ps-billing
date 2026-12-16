@@ -83,7 +83,7 @@ export default function OrderClient({ initial, sandbox, mock }: { initial: Order
                 <Badge tone="blue" pulse>Menunggu pembayaran</Badge>
                 {sandbox && <Badge tone="orange">Sandbox</Badge>}
               </div>
-              {o.qrString && <QrImage value={o.qrString} size={232} />}
+              {o.qrString && <QrImage value={o.qrString} size={232} asImage={/^https?:\/\//.test(o.qrString)} />}
               <p className="text-[15px] text-ink/70">
                 Scan pakai e-wallet atau m-banking. Kalau bayar dari HP ini, screenshot QR lalu pilih <b>upload dari galeri</b> di aplikasimu.
               </p>

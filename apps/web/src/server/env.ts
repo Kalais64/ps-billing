@@ -56,6 +56,16 @@ export const env = {
   get midtransIsProduction() {
     return process.env.MIDTRANS_IS_PRODUCTION === "1";
   },
+  /**
+   * Alamat API Midtrans. Bawaan: sandbox atau production sesuai MIDTRANS_IS_PRODUCTION.
+   * MIDTRANS_API_BASE hanya untuk uji otomatis (simulator lokal) dan diabaikan kalau
+   * MIDTRANS_IS_PRODUCTION=1, supaya uang sungguhan tidak pernah lewat alamat lain.
+   */
+  get midtransApiBase() {
+    if (this.midtransIsProduction) return "https://api.midtrans.com";
+    const o = process.env.MIDTRANS_API_BASE;
+    return (o || "https://api.sandbox.midtrans.com").replace(/\/$/, "");
+  },
   get emailProvider(): "mock" | "resend" {
     return process.env.EMAIL_PROVIDER === "resend" ? "resend" : "mock";
   },

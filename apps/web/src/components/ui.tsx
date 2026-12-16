@@ -210,11 +210,18 @@ export function Ring({ progress, size = 260, stroke = 14, color = "var(--accent)
   );
 }
 
-export function QrImage({ value, size = 240, className }: { value: string; size?: number; className?: string }) {
+/** `asImage`: value adalah alamat gambar QR siap pakai (dari payment gateway), bukan teks yang perlu digambar. */
+export function QrImage({ value, size = 240, className, asImage = false }: { value: string; size?: number; className?: string; asImage?: boolean }) {
   const [src, setSrc] = useState<string | null>(null);
+  // Isi berupa alamat gambar (QR dari gateway) langsung ditampilkan; selain itu digambar jadi QR di HP.
+  const isImageUrl = asImage && /^https?:\/\//.test(value);
   useEffect(() => {
+    if (isImageUrl) {
+      setSrc(value);
+      return;
+    }
     QRCode.toDataURL(value, { margin: 1, width: size * 2, errorCorrectionLevel: "M" }).then(setSrc);
-  }, [value, size]);
+  }, [value, size, isImageUrl]);
   return (
     <div className={cx("rounded-card bg-white p-3", className)} style={{ width: size + 24, height: size + 24 }}>
       {src ? (
