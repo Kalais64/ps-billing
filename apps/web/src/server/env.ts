@@ -17,8 +17,12 @@ export const env = {
   },
   get appUrl() {
     // Di Vercel, kalau APP_URL kosong, pakai alamat produksi bawaan Vercel (mis. ps-billing.vercel.app).
-    const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL;
-    const fallback = vercelProd ? `https://${vercelProd}` : "http://localhost:3000";
+    // Di Preview (branch), pakai alamat branch itu sendiri supaya QR tidak menunjuk ke produksi.
+    const vercelHost =
+      process.env.VERCEL_ENV === "preview"
+        ? process.env.VERCEL_BRANCH_URL || process.env.VERCEL_URL
+        : process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    const fallback = vercelHost ? `https://${vercelHost}` : "http://localhost:3000";
     return (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || fallback).replace(/\/$/, "");
   },
   get databaseUrl() {

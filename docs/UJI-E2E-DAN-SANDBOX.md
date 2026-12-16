@@ -60,3 +60,24 @@ atau manual lewat GitHub > Actions > APK TV > Run workflow. Unduh dari bagian **
 
 Kuota: repo private di GitHub Free dapat 2.000 menit Actions per bulan tanpa kartu. Kalau habis, workflow
 berhenti (tidak ditagih) sampai bulan berikutnya.
+
+## 4. Menghidupkan Preview Vercel untuk branch `dev`
+
+Preview branch `dev` sudah ter-deploy, tapi halaman utamanya error 500 karena semua
+environment variable di Vercel baru berlaku untuk **Production**. Supaya Preview jalan
+sendiri (data demo terpisah, tidak menyentuh database Supabase produksi):
+
+1. Buka vercel.com → project **ps-billing** → Settings → Environment Variables.
+2. Tambah variabel berikut, pilih environment **Preview** saja, branch `dev`:
+   - `DEMO_MODE` = `1`
+   - `PGLITE_DIR` = `/tmp/pglite`
+   - `PAYMENT_PROVIDER` = `mock`, `ALLOW_MOCK_PAY` = `1`, `EMAIL_PROVIDER` = `mock`
+   - `REQUIRE_STATION_TOKEN` = `1`
+   - `SESSION_SECRET`, `QR_SECRET`, `MOCK_WEBHOOK_SECRET`, `CRON_SECRET`: isi masing-masing
+     dengan teks acak baru (min. 16 karakter, mis. hasil `openssl rand -hex 24`).
+     Jangan pakai nilai yang sama dengan Production.
+3. Deployments → deployment `dev` terbaru → Redeploy.
+
+Data di Preview bisa ter-reset (PGlite di /tmp), cukup untuk coba-coba. Kalau Preview
+dikunci "Vercel Authentication", HP pelanggan perlu login Vercel dulu; untuk uji pelanggan
+pakai alamat Production.

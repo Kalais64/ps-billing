@@ -20,6 +20,7 @@ pengembangan (capstone) dan bisa berubah.
 - 6 tes adapter Midtrans (web 70 tes).
 
 ### Diubah
+- Di Preview Vercel, link QR memakai alamat branch itu sendiri, bukan alamat produksi.
 - Midtrans: alamat notifikasi dikirim per transaksi (`X-Override-Notification`) kalau situs pakai https,
   jadi tidak wajib diatur di dashboard Midtrans.
 - Midtrans: kalau jawaban charge tidak berisi `qr_string`, HP menampilkan gambar QR dari aksi `generate-qr-code`
