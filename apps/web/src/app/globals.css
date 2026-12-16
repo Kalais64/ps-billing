@@ -34,7 +34,7 @@
 /* A — Beranda konsol: biru tua ke hitam, ubin persegi, huruf tipis */
 :root,
 [data-theme="a"] {
-  --font-ui: "Albert Sans";
+  --font-ui: var(--font-albert), "Albert Sans";
   --bg: #020611;
   --wallpaper:
     radial-gradient(55% 50% at 85% 0%, rgba(80, 150, 255, 0.32), transparent 70%),
@@ -65,7 +65,7 @@
 
 /* B — Kaca ala iPhone: latar warna lembut, kartu kaca buram, huruf tebal */
 [data-theme="b"] {
-  --font-ui: "Plus Jakarta Sans";
+  --font-ui: var(--font-jakarta), "Plus Jakarta Sans";
   --bg: #0a0f24;
   --wallpaper:
     radial-gradient(45% 40% at 10% 10%, rgba(42, 91, 255, 0.7), transparent 70%),
@@ -98,7 +98,7 @@
 
 /* C — Hitam minimal: hitam pekat, garis tipis, satu warna aksen */
 [data-theme="c"] {
-  --font-ui: "Outfit";
+  --font-ui: var(--font-outfit), "Outfit";
   --bg: #000000;
   --wallpaper: linear-gradient(#000, #000);
   --ink: #ffffff;

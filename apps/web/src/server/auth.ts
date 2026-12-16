@@ -1,4 +1,5 @@
 import { SignJWT, jwtVerify } from "jose";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { audit } from "./audit";
@@ -63,7 +64,8 @@ export async function clearStaffSession(): Promise<void> {
   (await cookies()).delete(COOKIE);
 }
 
-export async function currentStaff(): Promise<Staff | null> {
+// Satu pengecekan per permintaan, walau layout dan halaman sama-sama memanggilnya.
+export const currentStaff = cache(async (): Promise<Staff | null> => {
   const token = (await cookies()).get(COOKIE)?.value;
   if (!token) return null;
   try {
@@ -91,7 +93,7 @@ export async function currentStaff(): Promise<Staff | null> {
   } catch {
     return null;
   }
-}
+});
 
 /** Untuk halaman & server action. Owner > admin > cashier. */
 export async function requireStaff(minRole: Role = "cashier"): Promise<Staff> {

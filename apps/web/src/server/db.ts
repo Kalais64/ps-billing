@@ -53,7 +53,13 @@ async function createPgDb(url: string): Promise<Db> {
   // int8/numeric dari agregasi (sum, count) -> number
   pg.types.setTypeParser(20, (v: string) => Number(v));
   pg.types.setTypeParser(1700, (v: string) => Number(v));
-  const pool = new pg.Pool({ connectionString: url, max: 5, ssl: url.includes("localhost") ? false : { rejectUnauthorized: false } });
+  const pool = new pg.Pool({
+    connectionString: url,
+    // Serverless: sedikit koneksi per server, lepas yang menganggur, jangan menunggu lama.
+    max: 3,
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 8_000,
+    ssl: url.includes("localhost") ? false : { rejectUnauthorized: false } });
   const db: Db = {
     async query<T>(text: string, params?: unknown[]) {
       return (await pool.query(text, params as unknown[])).rows as T[];
