@@ -58,6 +58,10 @@ Workflow **APK TV** (`.github/workflows/tv-apk.yml`) membangun APK debug + relea
 atau manual lewat GitHub > Actions > APK TV > Run workflow. Unduh dari bagian **Artifacts** di halaman run
 (berlaku 30 hari), lalu sideload ke TV sesuai `apps/tv/README.md`.
 
+Catatan: APK ditandatangani kunci debug milik mesin GitHub, dan kunci itu bisa beda tiap run. Kalau TV menolak
+memasang APK baru di atas yang lama ("aplikasi tidak terpasang" / tanda tangan beda), keluar dulu dari mode
+kunci dengan PIN admin, hapus aplikasi lama, lalu pasang yang baru dan pairing ulang dari menu TV di admin.
+
 Kuota: repo private di GitHub Free dapat 2.000 menit Actions per bulan tanpa kartu. Kalau habis, workflow
 berhenti (tidak ditagih) sampai bulan berikutnya.
 

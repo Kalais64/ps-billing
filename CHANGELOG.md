@@ -8,7 +8,19 @@ pengembangan (capstone) dan bisa berubah.
   pojok layar TV web, dan di `GET /api/version` (beserta commit).
 - **Aplikasi TV Android**: versi sendiri di `apps/tv/app/build.gradle.kts` (`versionName`).
 
-## [0.5.0] - 2026-12-16 (branch `dev`, belum di main)
+## [0.5.1] - 2026-12-16
+
+Rilis gabungan ke `main` setelah cek ulang per minggu Gantt dan QA/QC (hasil lengkap: `docs/QA-QC-v0.5.md`).
+
+### Diubah
+- Email laporan bulanan dijadwalkan tanggal 1 jam 07.00 WIB (sebelumnya 08.00), sesuai PRD F-12.
+
+### Ditambahkan
+- 3 tes stok: barang baru dan ubah, penyesuaian stok, dan bukti stok hanya berubah lewat pergerakan tercatat (web 73 tes).
+- Pengukuran cakupan tes (`vitest --coverage`): logika billing 84,5%.
+- Laporan QA/QC `docs/QA-QC-v0.5.md` dan catatan pasang ulang APK TV di `docs/UJI-E2E-DAN-SANDBOX.md`.
+
+## [0.5.0] - 2026-12-16
 
 ### Ditambahkan
 - Simulator Midtrans lokal (`apps/web/scripts/midtrans-sim.mjs`) dan uji E2E 40 cek (`pnpm --filter web e2e`):

@@ -1,6 +1,6 @@
 {
   "name": "ps-billing",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "description": "Sistem billing otomatis rental PS5 (capstone) - web pelanggan, dashboard kasir/admin, aplikasi kunci TV",
   "packageManager": "pnpm@10.28.0",
