@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TvState } from "@/server/tv";
 import { Button, QrImage, spring } from "@/components/ui";
+import { VersionTag } from "@/components/VersionTag";
 
 declare global {
   interface Window {
@@ -35,7 +36,8 @@ export default function TvClient() {
   const [state, setState] = useState<TvState | null>(null);
   const [offline, setOffline] = useState(false);
   const [offset, setOffset] = useState(0);
-  const [now, setNow] = useState(() => Date.now());
+  // Jam monoton (performance.now) tidak ikut berubah kalau jam perangkat diubah-ubah.
+  const [now, setNow] = useState(() => performance.now());
   const [pinOpen, setPinOpen] = useState(false);
   const [popup, setPopup] = useState<number | null>(null);
   const lastLocked = useRef<boolean | null>(null);
@@ -47,23 +49,30 @@ export default function TvClient() {
     nextAt.current = Date.now() + 5000;
     let token = loadToken();
     if (!token) {
-      const r = await fetch("/api/tv/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deviceName: navigator.userAgent.includes("Android") ? "Android TV" : "Browser TV" }) });
-      if (!r.ok) return setOffline(true);
-      const j = await r.json();
-      saveToken(j.deviceToken);
-      token = j.deviceToken as string;
+      try {
+        const r = await fetch("/api/tv/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ deviceName: navigator.userAgent.includes("Android") ? "Android TV" : "Browser TV" }), signal: AbortSignal.timeout(10_000) });
+        if (!r.ok) return setOffline(true);
+        const j = await r.json();
+        saveToken(j.deviceToken);
+        token = j.deviceToken as string;
+      } catch {
+        return setOffline(true);
+      }
     }
     try {
-      const r = await fetch("/api/tv/state", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+      const r = await fetch("/api/tv/state", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(10_000) });
       if (r.status === 401) {
         localStorage.removeItem(KEY);
         return;
       }
+      // Server error (5xx) diperlakukan seperti offline: pakai status terakhir yang valid,
+      // jangan sampai sesi yang sudah dibayar terkunci di tengah main karena satu jawaban gagal.
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const s: TvState = await r.json();
       nextAt.current = Date.now() + Math.min(15, Math.max(2, s.pollAfterSec ?? 2)) * 1000;
       setState(s);
       setOffline(false);
-      setOffset(new Date(s.serverTime).getTime() - Date.now());
+      setOffset(new Date(s.serverTime).getTime() - performance.now());
     } catch {
       setOffline(true);
     }
@@ -73,7 +82,7 @@ export default function TvClient() {
     poll();
     // Ikuti saran jeda dari server (2-15 detik) supaya hemat kuota gratis.
     const p = setInterval(() => { if (Date.now() >= nextAt.current) poll(); }, 1000);
-    const t = setInterval(() => setNow(Date.now()), 500);
+    const t = setInterval(() => setNow(performance.now()), 500);
     return () => {
       clearInterval(p);
       clearInterval(t);
@@ -105,6 +114,7 @@ export default function TvClient() {
 
   return (
     <main className="relative h-dvh w-full overflow-hidden bg-black select-none">
+      <VersionTag className="absolute bottom-2 left-3 z-40 text-ink/25" />
       <AnimatePresence mode="wait">
         {locked ? (
           <motion.section

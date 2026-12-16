@@ -4,6 +4,7 @@ import { BarChart3, Boxes, ClipboardList, Gamepad2, LayoutGrid, LogOut, Receipt,
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { VersionTag } from "@/components/VersionTag";
 import { cx, spring } from "@/components/ui";
 
 // admin = hanya owner/admin. Kasir hanya melihat menu operasional.
@@ -57,6 +58,7 @@ export default function AdminShell({ staff, cafeName, children }: { staff: { nam
         <button onClick={logout} className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[15px] text-ink/60 hover:bg-surface">
           <LogOut className="size-5" /> Keluar
         </button>
+        <VersionTag className="px-3 pt-2" />
       </aside>
       <div className="min-w-0 flex-1">
         {/* HP: menu sebagai baris ubin yang bisa digeser, seperti menu konsol */}
@@ -71,6 +73,7 @@ export default function AdminShell({ staff, cafeName, children }: { staff: { nam
             );
           })}
           <button onClick={logout} className="tile flex flex-none items-center gap-1.5 px-3 py-2 text-[13px]"><LogOut className="size-4" />Keluar</button>
+          <VersionTag className="flex-none self-center" />
         </nav>
         <div className="px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-16 md:px-8 md:pb-10">{children}</div>
       </div>

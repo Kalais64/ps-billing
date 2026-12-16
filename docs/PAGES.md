@@ -28,7 +28,7 @@ Centang `[x]` = sudah jadi & ada tesnya. Update file ini di setiap commit yang m
 | 8 | Paket & harga | `/admin/paket` | Tambah/ubah/nonaktifkan paket | [x] |
 | 9 | Member & poin | `/admin/member` | Daftar member, poin, status PIN (ada/belum/terkunci), buat/ganti PIN di kasir, total main | [x] |
 | 10 | Pasang TV | `/admin/tv` | Masukkan kode pairing, pilih unit, cabut TV, ganti nama/kode unit, nonaktifkan unit rusak | [x] |
-| 11 | Aplikasi TV Android | `apps/tv` | Kotlin: overlay kunci + QR unit, kode pasang, BACK 5x + PIN admin (dicek server), pindah HDMI, pengingat 10/5/1 menit, tetap terkunci saat offline, jalan sendiri setelah TV menyala | [~] kode jadi + 18 tes logika, belum dicoba di TV TCL |
+| 11 | Aplikasi TV Android | `apps/tv` | Kotlin: overlay kunci + QR unit, kode pasang, BACK 5x + PIN admin (dicek server), pindah HDMI, pengingat 10/5/1 menit, tetap terkunci saat offline, jalan sendiri setelah TV menyala | [~] kode jadi (v1.1.0) + 22 tes logika, belum dicoba di TV TCL |
 
 ## Sprint 3 — Modul tambahan skripsi (26–29 Des)
 | # | Halaman | URL | Isi | Status |
@@ -45,9 +45,15 @@ Centang `[x]` = sudah jadi & ada tesnya. Update file ini di setiap commit yang m
 - [x] Deploy Vercel Hobby: https://ps-billing-inky.vercel.app (pembayaran & email mode simulasi, gratis)
 - [ ] Uji live ujung ke ujung: `BASE=https://ps-billing-inky.vercel.app node apps/web/scripts/smoke.mjs` (sekali jalan; menulis data uji ke database demo)
 - [ ] Midtrans sandbox: butuh Server Key sandbox dari akun Midtrans milik Kalas (gratis)
-- [ ] Build APK di Android Studio + uji di TV TCL klien
+- [ ] Migrasi `0003_security_hardening.sql` dipasang di Supabase
+- [ ] Build APK di Android Studio + uji di TV TCL klien (daftar uji di `docs/AUDIT-KEAMANAN.md` bagian 5)
+- [ ] Sebelum dipakai di kafe: `DEMO_MODE=0`, `ALLOW_MOCK_PAY=0`, ganti password + PIN TV, checklist setup kafe (`docs/AUDIT-KEAMANAN.md` bagian 3)
+
+## Versi
+- Versi web sekarang **0.4.0** (`apps/web/package.json`), TV **1.1.0**. Tampil di footer HP, sidebar admin, pojok TV, dan `GET /api/version`.
+- Setiap rilis: naikkan versi di 3 `package.json`, tulis `CHANGELOG.md`, commit, lalu `git tag vX.Y.Z && git push --tags`.
 
 ## Cara cek cepat
-- `pnpm --filter web test` : 40 tes (billing, TV, PIN poin, staf, unit, rekap kas, stok, laporan, halaman admin); `cd apps/tv/verify && gradle :core:test :appcheck:compileKotlin` 18 tes TV + cek kompilasi; `pnpm --filter @ps/shared test` 14 tes
-- `pnpm --filter web build && next start`, lalu `BASE=http://localhost:3000 node apps/web/scripts/smoke.mjs` : 41 cek jalan ujung ke ujung lewat HTTP (scan QR, bayar, TV terbuka, tambah waktu, poin + PIN, semua halaman admin, PDF, tema)
+- `pnpm --filter web test` : 64 tes (billing, TV, PIN poin, staf, unit, rekap kas, stok, laporan, halaman admin, ketahanan WiFi lemot); `cd apps/tv/verify && gradle :core:test :appcheck:compileKotlin` 22 tes TV + cek kompilasi; `pnpm --filter @ps/shared test` 14 tes
+- `pnpm --filter web build && next start`, lalu `BASE=http://localhost:3000 node apps/web/scripts/smoke.mjs` : 51 cek jalan ujung ke ujung lewat HTTP (scan QR, bayar, TV terbuka, tambah waktu, poin + PIN, semua halaman admin, PDF, tema)
 - Pratinjau tema: `/tema?pilih=b` atau `/tema?pilih=c` (hanya di perangkat itu), `/tema?pilih=x` untuk kembali

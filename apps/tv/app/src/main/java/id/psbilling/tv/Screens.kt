@@ -28,6 +28,14 @@ import java.util.Locale
 class LockRoot(context: Context, private val onAdmin: () -> Unit) : FrameLayout(context) {
     private val backTimes = ArrayDeque<Long>()
     var pinOpen = false
+    /** Pernah memegang fokus jendela (dipakai untuk mendeteksi fokus dicuri launcher/remote). */
+    var hadFocus = false
+        private set
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (hasWindowFocus) hadFocus = true
+    }
 
     init {
         isFocusable = true

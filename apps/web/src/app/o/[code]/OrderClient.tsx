@@ -1,30 +1,35 @@
 "use client";
 
 import { formatDuration, formatRupiah } from "@ps/shared";
-import { CheckCircle2, ShieldCheck, TimerOff, Zap } from "lucide-react";
+import { CheckCircle2, ShieldCheck, TimerOff, TvMinimal, WifiOff, Zap } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { OrderView } from "@/server/billing";
 import { Badge, Button, Card, ErrorText, LargeTitle, QrImage, spring } from "@/components/ui";
-import { postJson } from "@/lib/http";
+import { NetworkError, getJson, postJson } from "@/lib/http";
+import { useConnection } from "@/lib/useConnection";
+import { VersionTag } from "@/components/VersionTag";
 
 export default function OrderClient({ initial, sandbox, mock }: { initial: OrderView; sandbox: boolean; mock: boolean }) {
   const router = useRouter();
   const [o, setO] = useState(initial);
   const [now, setNow] = useState(() => Date.now());
+  // Selisih jam HP vs server: hitung mundur QRIS ikut jam server, bukan jam HP.
+  const [offset, setOffset] = useState(() => new Date(initial.serverNow).getTime() - Date.now());
   const [simLoading, setSimLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Polling status tiap 2 detik sampai lunas/kadaluarsa
-  useEffect(() => {
-    if (o.status !== "pending") return;
-    const id = setInterval(async () => {
-      const r = await fetch(`/api/orders/${o.code}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      if (r) setO(r);
-    }, 2000);
-    return () => clearInterval(id);
-  }, [o.code, o.status]);
+  // Tanya status sampai lunas/kadaluarsa. Server juga mengecek ke gateway kalau notifikasinya telat.
+  // Kalau sinyal putus: tetap mencoba dengan jeda makin panjang (2 -> 15 dtk), dan langsung cek lagi saat online.
+  const conn = useConnection<OrderView>(`/api/orders/${o.code}`, {
+    enabled: o.status === "pending",
+    baseMs: 2000,
+    onData: (r) => {
+      setO(r);
+      setOffset(new Date(r.serverNow).getTime() - Date.now());
+    },
+  });
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
@@ -38,17 +43,18 @@ export default function OrderClient({ initial, sandbox, mock }: { initial: Order
     }
   }, [o.status, o.sessionId, router]);
 
-  const left = o.expiresAt ? Math.max(0, Math.floor((new Date(o.expiresAt).getTime() - now) / 1000)) : 0;
+  const left = o.expiresAt ? Math.max(0, Math.floor((new Date(o.expiresAt).getTime() - (now + offset)) / 1000)) : 0;
 
   async function simulate() {
     setSimLoading(true);
     setError(null);
     try {
       await postJson(`/api/dev/mock-pay/${o.code}`, {});
-      const r = await fetch(`/api/orders/${o.code}`, { cache: "no-store" }).then((r) => r.json());
-      setO(r);
+      const r = await getJson<OrderView>(`/api/orders/${o.code}`);
+      if (r) setO(r);
     } catch (e) {
-      setError((e as Error).message);
+      // Simulasi bayar aman diulang: order yang sudah lunas tidak diproses dua kali.
+      setError(e instanceof NetworkError ? `${e.message} Status dicek otomatis begitu tersambung.` : (e as Error).message);
     } finally {
       setSimLoading(false);
     }
@@ -61,6 +67,13 @@ export default function OrderClient({ initial, sandbox, mock }: { initial: Order
         title={o.status === "paid" ? "Pembayaran berhasil" : "Scan untuk bayar"}
         sub={`${o.kind === "extend" ? "Tambah" : "Main"} ${o.minutes} menit · ${formatRupiah(o.amount)}`}
       />
+
+      {conn.offline && o.status === "pending" && (
+        <div role="status" className="mb-4 flex items-start gap-2 rounded-card bg-warn/15 px-4 py-3 text-[14px] text-warn">
+          <WifiOff className="mt-0.5 size-4 flex-none" />
+          <span>Sinyal HP terputus. Kalau kamu sudah bayar, tenang: pembayaran tetap tercatat di server dan TV tetap terbuka. Status di sini muncul lagi begitu tersambung.</span>
+        </div>
+      )}
 
       <AnimatePresence mode="wait">
         {o.status === "pending" && (
@@ -96,6 +109,11 @@ export default function OrderClient({ initial, sandbox, mock }: { initial: Order
               </motion.div>
               {o.needsReview ? (
                 <p className="text-[15px] text-ios-orange">Pembayaran diterima, tapi perlu dicek kasir. Tunjukkan layar ini ke kasir ya.</p>
+              ) : o.tv === "offline" ? (
+                <p className="flex items-start gap-2 text-left text-[15px] text-ios-orange">
+                  <TvMinimal className="mt-0.5 size-4 flex-none" />
+                  Pembayaran sudah diterima, tapi layar TV sedang tidak tersambung internet. Tunjukkan layar ini ke kasir ya.
+                </p>
               ) : (
                 <p className="text-[17px]">TV sudah terbuka. Selamat main!</p>
               )}
@@ -115,6 +133,7 @@ export default function OrderClient({ initial, sandbox, mock }: { initial: Order
         )}
       </AnimatePresence>
       <div className="mt-4"><ErrorText>{error}</ErrorText></div>
+      <div className="mt-auto pt-8 text-center"><VersionTag /></div>
     </main>
   );
 }

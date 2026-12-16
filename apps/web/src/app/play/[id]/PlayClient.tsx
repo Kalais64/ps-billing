@@ -1,13 +1,15 @@
 "use client";
 
 import { activeReminder, formatDuration, formatRupiah } from "@ps/shared";
-import { Bell, BellRing, Plus } from "lucide-react";
+import { Bell, BellRing, Plus, TvMinimal, WifiOff } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { SessionView } from "@/server/billing";
 import { Badge, Button, Card, ErrorText, LargeTitle, Ring, Sheet, spring } from "@/components/ui";
-import { postJson } from "@/lib/http";
+import { NetworkError, newClientKey, postJson } from "@/lib/http";
+import { useConnection } from "@/lib/useConnection";
+import { VersionTag } from "@/components/VersionTag";
 
 interface Pkg {
   id: string;
@@ -34,27 +36,25 @@ export default function PlayClient({ initial, packages }: { initial: SessionView
   const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fired = useRef(new Set<number>());
+  // Satu kunci per kali buka daftar paket: tekan ulang saat sinyal putus tidak membuat dua tagihan.
+  const extendKey = useRef<{ pkg: string; key: string } | null>(null);
 
   useEffect(() => {
     setNotifOk(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
     const tick = setInterval(() => setNow(Date.now()), 250);
-    const load = async () => {
-      const r = await fetch(`/api/sessions/${s.id}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-      if (r) {
-        setS(r);
-        setOffset(new Date(r.serverNow).getTime() - Date.now());
-      }
-    };
-    // Timer jalan sendiri di HP; tanya server hanya saat halaman dilihat (hemat kuota gratis).
-    const poll = setInterval(() => { if (!document.hidden) load(); }, 5000);
-    const onVis = () => { if (!document.hidden) load(); };
-    document.addEventListener("visibilitychange", onVis);
-    return () => {
-      clearInterval(tick);
-      clearInterval(poll);
-      document.removeEventListener("visibilitychange", onVis);
-    };
-  }, [s.id]);
+    return () => clearInterval(tick);
+  }, []);
+
+  // Waktu main dihitung di server (jam selesai tersimpan di database), jadi tetap jalan benar walau HP offline.
+  // HP menghitung mundur sendiri dari jam selesai terakhir, dan menyamakan lagi saat tersambung.
+  const conn = useConnection<SessionView>(`/api/sessions/${s.id}`, {
+    enabled: s.status === "active",
+    baseMs: 5000,
+    onData: (r) => {
+      setS(r);
+      setOffset(new Date(r.serverNow).getTime() - Date.now());
+    },
+  });
 
   const endsAt = new Date(s.endsAt).getTime();
   const remaining = s.status === "active" ? Math.max(0, Math.ceil((endsAt - (now + offset)) / 1000)) : 0;
@@ -96,11 +96,17 @@ export default function PlayClient({ initial, packages }: { initial: SessionView
   async function extend(pkg: Pkg) {
     setLoading(pkg.id);
     setError(null);
+    if (extendKey.current?.pkg !== pkg.id) extendKey.current = { pkg: pkg.id, key: newClientKey() };
     try {
-      const r = await postJson<{ orderCode: string }>("/api/orders", { stationCode: s.station.code, sessionId: s.id, packageId: pkg.id });
+      const r = await postJson<{ orderCode: string }>("/api/orders", {
+        stationCode: s.station.code,
+        sessionId: s.id,
+        packageId: pkg.id,
+        clientKey: extendKey.current.key,
+      });
       router.push(`/o/${r.orderCode}`);
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof NetworkError ? `${e.message} Tekan paketnya lagi, tagihan tidak akan dobel.` : (e as Error).message);
       setLoading(null);
     }
   }
@@ -127,6 +133,19 @@ export default function PlayClient({ initial, packages }: { initial: SessionView
           </motion.div>
         )}
       </AnimatePresence>
+
+      {conn.offline && !ended && (
+        <div role="status" className="mb-3 flex w-full items-start gap-2 rounded-card bg-warn/15 px-4 py-3 text-[14px] text-warn">
+          <WifiOff className="mt-0.5 size-4 flex-none" />
+          <span>Sinyal HP terputus. Waktu main tetap dihitung di server dan TV tetap jalan; angka di sini disamakan lagi begitu tersambung.</span>
+        </div>
+      )}
+      {s.tv === "offline" && !ended && (
+        <div role="status" className="mb-3 flex w-full items-start gap-2 rounded-card bg-warn/15 px-4 py-3 text-[14px] text-warn">
+          <TvMinimal className="mt-0.5 size-4 flex-none" />
+          <span>Layar TV sedang tidak tersambung internet. Kalau TV belum terbuka atau tambah waktu belum masuk, hubungi kasir.</span>
+        </div>
+      )}
 
       <div className="w-full">
         <LargeTitle eyebrow="Sedang main" title={s.station.name} sub={ended ? "Waktu main sudah habis." : "Billing jalan terus, tambah waktu kapan saja."} />
@@ -166,6 +185,8 @@ export default function PlayClient({ initial, packages }: { initial: SessionView
           </Card>
         )}
       </div>
+
+      <div className="mt-auto pt-8"><VersionTag /></div>
 
       <Sheet open={sheet} onClose={() => setSheet(false)} title="Tambah waktu">
         <div className="space-y-2">

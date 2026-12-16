@@ -14,6 +14,7 @@ const Body = z.object({
   customPrice: z.number().int().min(0).nullish(),
   phone: z.string().max(20).nullish(),
   note: z.string().max(200).nullish(),
+  clientKey: z.string().uuid().nullish(),
 });
 
 export async function POST(req: Request) {

@@ -6,7 +6,7 @@ import { motion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
 import type { StationBoardItem } from "@/server/admin";
 import { Badge, Button, Card, ErrorText, LargeTitle, Ring, Sheet, cx, spring } from "@/components/ui";
-import { postJson } from "@/lib/http";
+import { newClientKey, postJson } from "@/lib/http";
 
 interface Pkg { id: string; name: string; minutes: number; price: number }
 interface Board { items: StationBoardItem[]; serverNow: string; todayRevenue: number; reviewCount: number }
@@ -133,10 +133,14 @@ function SellSheet({ item, packages, canCustom, onClose, onDone }: { item: Stati
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Satu kunci per transaksi: kalau "Terima tunai" dikirim ulang karena WiFi lemot, server tidak menambah waktu dua kali.
+  const [clientKey, setClientKey] = useState(() => newClientKey());
 
   useEffect(() => {
     setPkg(null); setPhone(""); setCustom(false); setMinutes(""); setPrice(""); setNote(""); setError(null);
+    setClientKey(newClientKey());
   }, [item?.id]);
+  useEffect(() => setClientKey(newClientKey()), [pkg, custom, minutes, price, phone]);
 
   async function submit() {
     if (!item) return;
@@ -144,8 +148,8 @@ function SellSheet({ item, packages, canCustom, onClose, onDone }: { item: Stati
     setError(null);
     try {
       await postJson("/api/admin/sell", custom
-        ? { stationId: item.id, customMinutes: Number(minutes), customPrice: Number(price || 0), note, phone }
-        : { stationId: item.id, packageId: pkg, phone });
+        ? { stationId: item.id, customMinutes: Number(minutes), customPrice: Number(price || 0), note, phone, clientKey }
+        : { stationId: item.id, packageId: pkg, phone, clientKey });
       onDone();
       onClose();
     } catch (e) {

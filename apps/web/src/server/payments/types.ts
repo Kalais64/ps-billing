@@ -32,4 +32,12 @@ export interface PaymentProvider {
   readonly name: "mock" | "midtrans";
   createQrisCharge(input: CreateChargeInput): Promise<Charge>;
   parseWebhook(rawBody: string, headers: Headers): Promise<WebhookResult>;
+  /** Tanya status transaksi langsung ke gateway (untuk rekonsiliasi kalau webhook hilang). Opsional. */
+  checkStatus?(orderCode: string): Promise<StatusResult>;
+}
+
+export interface StatusResult {
+  status: PaymentStatus;
+  grossAmount: number | null;
+  providerRef: string | null;
 }

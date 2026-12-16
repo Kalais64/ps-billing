@@ -14,6 +14,7 @@ const Body = z.object({
   phone: z.string().max(20).nullish(),
   redeemPoints: z.number().int().min(0).max(100000).optional(),
   pin: z.string().max(8).nullish(),
+  clientKey: z.string().uuid().nullish(),
 });
 
 export async function POST(req: Request) {
@@ -29,6 +30,7 @@ export async function POST(req: Request) {
       phone: b.phone || null,
       redeemPoints: b.redeemPoints,
       pin: b.pin ?? null,
+      clientKey: b.clientKey ?? null,
     });
   });
 }

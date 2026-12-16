@@ -114,7 +114,7 @@ describe("anti-fraud", () => {
     expect(o).toMatchObject({ status: "pending", needsReview: true, sessionId: null });
   });
 
-  it("order kadaluarsa setelah 15 menit dan poin dikembalikan", async () => {
+  it("order kadaluarsa setelah 15 menit (+2 menit toleransi bayar telat) dan poin dikembalikan", async () => {
     await db.query(`insert into members (phone, points, pin_hash) values ('6281234567890', 100, $1)`, [await hashSecret("4321")]);
     const { orderCode } = await createCustomerOrder(
       db,
@@ -124,7 +124,9 @@ describe("anti-fraud", () => {
     const o = await getOrderView(db, orderCode, T0);
     expect(o).toMatchObject({ amount: 10000, discount: 5000 });
     expect((await one<{ points: number }>(db, `select points from members`))!.points).toBe(50);
-    expect((await getOrderView(db, orderCode, at(16)))!.status).toBe("expired");
+    // Masih dalam toleransi 2 menit setelah QRIS habis: belum dikadaluarsakan (uang telat masih bisa masuk).
+    expect((await getOrderView(db, orderCode, at(16)))!.status).toBe("pending");
+    expect((await getOrderView(db, orderCode, at(17.5)))!.status).toBe("expired");
     expect((await one<{ points: number }>(db, `select points from members`))!.points).toBe(100);
   });
 

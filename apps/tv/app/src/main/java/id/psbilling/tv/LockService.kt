@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.Gravity
@@ -19,15 +20,20 @@ import android.view.View
 import android.view.WindowManager
 import id.psbilling.tv.core.ApiException
 import id.psbilling.tv.core.LockMachine
+import id.psbilling.tv.core.OfflinePin
 import id.psbilling.tv.core.Screen
 import id.psbilling.tv.core.TvApi
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
-/** Gerbang admin bersama (aktivitas pengaturan hanya bisa mengubah apa pun saat mode servis aktif). */
+/**
+ * Gerbang admin bersama (aktivitas pengaturan hanya bisa mengubah apa pun saat mode servis aktif).
+ * Semua jam di aplikasi memakai SystemClock.elapsedRealtime (jam monoton sejak TV menyala), jadi
+ * mengubah jam/tanggal TV di Pengaturan tidak bisa menambah waktu main atau memperpanjang mode servis.
+ */
 object AdminGate {
     @Volatile var untilMs: Long = 0
-    val open: Boolean get() = System.currentTimeMillis() < untilMs
+    val open: Boolean get() = SystemClock.elapsedRealtime() < untilMs
 }
 
 /**
@@ -70,6 +76,8 @@ class LockService : Service() {
     @Volatile private var nextPollAtMs = 0L
     private var stopped = false
     private var lastPermNag = 0L
+    private var lastReassert = 0L
+    private lateinit var offlinePin: OfflinePin
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -77,6 +85,7 @@ class LockService : Service() {
         super.onCreate()
         instance = this
         prefs = Prefs(this)
+        offlinePin = OfflinePin(prefs)
         wm = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         startAsForeground()
         main.post(pollLoop)
@@ -104,7 +113,7 @@ class LockService : Service() {
     }
 
     /** TV belum dipasang ke unit: pengaturan boleh dibuka tanpa PIN (belum ada yang bisa dibobol). */
-    fun isPairing(): Boolean = machine.screen(System.currentTimeMillis()) is Screen.Pairing
+    fun isPairing(): Boolean = machine.screen(SystemClock.elapsedRealtime()) is Screen.Pairing
 
     fun lockNow() {
         AdminGate.untilMs = 0
@@ -116,7 +125,7 @@ class LockService : Service() {
     private val pollLoop = object : Runnable {
         override fun run() {
             if (stopped) return
-            if (!polling && System.currentTimeMillis() >= nextPollAtMs) {
+            if (!polling && SystemClock.elapsedRealtime() >= nextPollAtMs) {
                 polling = true
                 io.execute { pollOnce() }
             }
@@ -144,7 +153,7 @@ class LockService : Service() {
                 token = reg.deviceToken
             }
             val s = api().state(token)
-            val at = System.currentTimeMillis()
+            val at = SystemClock.elapsedRealtime()
             nextPollAtMs = at + s.pollAfterSec * 1000L
             main.post { machine.onState(s, at) }
         } catch (e: ApiException) {
@@ -153,12 +162,12 @@ class LockService : Service() {
                 prefs.deviceToken = null
                 main.post { machine.onUnauthorized() }
             } else {
-                nextPollAtMs = System.currentTimeMillis() + OFFLINE_RETRY_MS
+                nextPollAtMs = SystemClock.elapsedRealtime() + OFFLINE_RETRY_MS
                 main.post { machine.onNetworkError() }
             }
         } catch (e: Exception) {
             Log.w("PsTv", "poll gagal: ${e.message}")
-            nextPollAtMs = System.currentTimeMillis() + OFFLINE_RETRY_MS
+            nextPollAtMs = SystemClock.elapsedRealtime() + OFFLINE_RETRY_MS
             main.post { machine.onNetworkError() }
         } finally {
             polling = false
@@ -167,7 +176,7 @@ class LockService : Service() {
 
     // ---------------------------------------------------------------- render
     private fun render() {
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         val screen = machine.screen(now)
         if (screen !is Screen.Service && AdminGate.open) AdminGate.untilMs = 0
         val kind = screen::class.java.simpleName
@@ -184,6 +193,7 @@ class LockService : Service() {
                 if (changed || lockedView == null) showInLock(LockedView(this).also { lockedView = it; pairingView = null })
                 lockedView?.bind(screen, now)
                 removeReminder(); removeBadge()
+                reassertFocus(now)
             }
             is Screen.Unlocked -> {
                 if (changed) {
@@ -208,6 +218,22 @@ class LockService : Service() {
             }
         }
         lastKind = kind
+    }
+
+    /**
+     * Kalau layar kunci sempat fokus lalu kehilangan fokus (mis. tombol Home/Input di remote membuka
+     * launcher di bawah overlay), pasang ulang overlay supaya tombol remote kembali ke layar kunci.
+     * Paling sering tiap 3 detik, dan tidak saat PIN pad terbuka.
+     */
+    private fun reassertFocus(now: Long) {
+        val root = lockRoot ?: return
+        if (root.pinOpen || !root.hadFocus || root.hasWindowFocus()) return
+        if (now - lastReassert < 3_000) return
+        lastReassert = now
+        Log.i("PsTv", "Layar kunci kehilangan fokus, dipasang ulang")
+        removeLockOverlay()
+        lastKind = ""
+        render()
     }
 
     private fun canDraw() = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
@@ -318,7 +344,7 @@ class LockService : Service() {
 
     /** Izin overlay dicabut: buka pengaturan aplikasi supaya kasir sadar (TV juga tampil offline di dashboard). */
     private fun nagPermission() {
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         if (now - lastPermNag < 15_000) return
         lastPermNag = now
         runCatching {
@@ -355,16 +381,26 @@ class LockService : Service() {
         pad.showBusy()
         io.execute {
             val result = try {
-                if (api().verifyPin(token, pin)) "ok" else "PIN salah"
+                if (api().verifyPin(token, pin)) {
+                    offlinePin.remember(pin) // simpan hash untuk cadangan saat internet mati
+                    "ok"
+                } else "PIN salah"
             } catch (e: ApiException) {
+                if (e.status == 401) offlinePin.clear() // TV dicabut dari dashboard: buang cadangan
                 e.message ?: "Gagal mengecek PIN"
             } catch (e: Exception) {
-                "Server tidak tersambung, PIN tidak bisa dicek"
+                // Server tidak bisa dihubungi: cek ke hash PIN terakhir yang pernah benar di TV ini.
+                when (offlinePin.check(pin, SystemClock.elapsedRealtime())) {
+                    OfflinePin.Result.OK -> "ok"
+                    OfflinePin.Result.WRONG -> "PIN salah (mode offline)"
+                    OfflinePin.Result.LOCKED -> "Terlalu banyak salah. Coba lagi 15 menit lagi"
+                    OfflinePin.Result.NOT_AVAILABLE -> "Server tidak tersambung, PIN tidak bisa dicek"
+                }
             }
             main.post {
                 if (result == "ok") {
                     val minutes = prefs.serviceMinutes
-                    val now = System.currentTimeMillis()
+                    val now = SystemClock.elapsedRealtime()
                     machine.startService(now, minutes)
                     AdminGate.untilMs = now + minutes * 60_000L
                     closePin()

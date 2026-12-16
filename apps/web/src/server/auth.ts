@@ -27,7 +27,14 @@ export async function login(q: Db, username: string, password: string, ip: strin
      where action = 'login_failed' and data->>'username' = $1 and created_at > now() - interval '15 minutes'`,
     [username],
   );
-  if ((fails?.n ?? 0) >= 5) {
+  // Batas kedua per alamat IP: menebak banyak username sekaligus dari satu tempat juga dihentikan.
+  const ipFails = ip === "unknown" ? null : await one<{ n: number }>(
+    q,
+    `select count(*)::int as n from audit_log
+     where action = 'login_failed' and data->>'ip' = $1 and created_at > now() - interval '15 minutes'`,
+    [ip],
+  );
+  if ((fails?.n ?? 0) >= 5 || (ipFails?.n ?? 0) >= 20) {
     await audit(q, { type: "system" }, "login_blocked", null, { username, ip });
     return null;
   }

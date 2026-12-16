@@ -74,6 +74,15 @@ type Actor = { type: ActorType; id?: string | null };
  * (poin yang sempat dipotong dikembalikan). Dipanggil di awal setiap baca/tulis,
  * jadi tidak butuh cron yang jalan tiap menit.
  */
+/**
+ * Order QRIS baru dianggap kadaluarsa 2 menit SETELAH batas di gateway. Jadi kalau pelanggan bayar
+ * tepat di detik terakhir (atau notifikasi gateway telat karena jaringan), uangnya tetap memulai sesi
+ * dan tidak nyangkut sebagai "dibayar setelah kadaluarsa".
+ */
+export const PAYMENT_GRACE_MS = 2 * 60_000;
+/** TV dianggap offline kalau tidak bertanya ke server selama ini (TV bertanya paling lambat tiap 15 dtk). */
+export const TV_OFFLINE_AFTER_MS = 45_000;
+
 export async function sweep(q: Db, now: Date): Promise<void> {
   await q.query(
     `update sessions set status = 'ended', ended_at = ends_at
@@ -84,7 +93,7 @@ export async function sweep(q: Db, now: Date): Promise<void> {
     `update orders set status = 'expired'
      where status = 'pending' and expires_at is not null and expires_at <= $1
      returning id, member_id, points_used`,
-    [now],
+    [new Date(now.getTime() - PAYMENT_GRACE_MS)],
   );
   for (const o of expired) {
     if (o.member_id && o.points_used > 0) {
@@ -112,6 +121,19 @@ export async function listPackages(q: Db, activeOnly = true): Promise<PackageRow
   );
 }
 
+export type TvLink = "online" | "offline" | "none";
+
+/** Status layar TV unit: "none" = belum ada TV yang dipasang (mis. unit dikelola manual oleh kasir). */
+export async function stationTvLink(q: Db, stationId: string, now: Date): Promise<TvLink> {
+  const tv = await one<{ last_seen_at: Date | null }>(
+    q,
+    `select last_seen_at from tv_devices where station_id = $1 and not revoked order by last_seen_at desc nulls last limit 1`,
+    [stationId],
+  );
+  if (!tv) return "none";
+  return tv.last_seen_at && now.getTime() - tv.last_seen_at.getTime() <= TV_OFFLINE_AFTER_MS ? "online" : "offline";
+}
+
 async function upsertMember(q: Db, phoneRaw: string | null | undefined): Promise<{ id: string; points: number } | null> {
   if (!phoneRaw) return null;
   const phone = normalizePhone(phoneRaw);
@@ -136,6 +158,11 @@ export interface CustomerOrderInput {
   redeemPoints?: number;
   /** PIN poin 4 angka: wajib untuk membuat member baru lewat HP dan untuk menukar poin. */
   pin?: string | null;
+  /**
+   * Kunci acak dari HP untuk satu kali tekan "Bayar". Kalau sinyal putus dan HP mengirim ulang,
+   * server mengembalikan order yang sama (tidak membuat QRIS dobel).
+   */
+  clientKey?: string | null;
 }
 
 export async function createCustomerOrder(
@@ -145,8 +172,19 @@ export async function createCustomerOrder(
   provider: PaymentProvider = getPaymentProvider(),
 ): Promise<{ orderCode: string }> {
   // PIN dicek di luar transaksi supaya hitungan salah PIN tetap tercatat.
+  const clientKey = input.clientKey && /^[0-9a-f-]{36}$/i.test(input.clientKey) ? input.clientKey.toLowerCase() : null;
+  if (clientKey) {
+    const prev = await findOrderByClientKey(q, clientKey, input.stationCode, now);
+    if (prev) return { orderCode: prev };
+  }
   const pinCheck = await checkMemberPin(q, input, now);
   const created = await q.tx(async (t) => {
+    if (clientKey) {
+      // Dua kiriman bersamaan (tombol ditekan dua kali / kirim ulang) antre di sini, yang kedua dapat order yang sama.
+      await t.query(`select pg_advisory_xact_lock(hashtext($1))`, [clientKey]);
+      const prev = await findOrderByClientKey(t, clientKey, input.stationCode, now);
+      if (prev) return { code: prev, existing: true as const };
+    }
     await sweep(t, now);
     const station = await getStationByCode(t, input.stationCode);
     if (!station || !station.active) throw new UserError("Unit PS tidak ditemukan atau sedang tidak aktif", 404);
@@ -158,6 +196,12 @@ export async function createCustomerOrder(
       kind = "extend";
     } else if (env.requireStationToken && !verifyStationToken(env.qrSecret, station.code, input.stationToken, now)) {
       throw new UserError("QR sudah kadaluarsa. Scan ulang QR yang tampil di layar TV.", 403);
+    }
+
+    // TV yang offline tidak akan tahu kalau sudah dibayar, dan waktu main jalan di server.
+    // Jadi jangan terima bayar untuk MULAI main; perpanjang tetap boleh (TV sudah terbuka & menghitung sendiri).
+    if (kind === "start" && (await stationTvLink(t, station.id, now)) === "offline") {
+      throw new UserError("Layar TV unit ini sedang tidak tersambung internet. Bayar di kasir dulu ya, supaya waktumu tidak jalan sebelum TV terbuka.", 503);
     }
 
     // Batasi order menggantung per unit (anti-spam QR).
@@ -220,10 +264,12 @@ export async function createCustomerOrder(
       kind,
       amount: q2.total,
       pointsUsed: q2.pointsUsed,
+      ...(clientKey ? { clientKey } : {}),
     });
-    return { code, amount: q2.total, expiresAt, description: `${pkg.name} - ${station.name}` };
+    return { code, amount: q2.total, expiresAt, description: `${pkg.name} - ${station.name}`, existing: false as const };
   });
 
+  if (created.existing) return { orderCode: created.code };
   if (created.amount === 0) {
     await markOrderPaid(q, { orderCode: created.code, actor: { type: "system" } }, now);
     return { orderCode: created.code };
@@ -247,6 +293,20 @@ export async function createCustomerOrder(
     throw new UserError("Gagal membuat QRIS. Coba lagi atau bayar di kasir.", 502);
   }
   return { orderCode: created.code };
+}
+
+/** Order yang sudah dibuat dari kunci HP yang sama (30 menit terakhir, unit yang sama). */
+async function findOrderByClientKey(q: Db, clientKey: string, stationCode: string, now: Date): Promise<string | null> {
+  const row = await one<{ code: string }>(
+    q,
+    `select o.code from audit_log a
+       join orders o on o.code = a.entity_id
+       join stations s on s.id = o.station_id
+     where a.action = 'order_created' and a.data->>'clientKey' = $1 and a.created_at > $2 and s.code = $3
+     order by a.id desc limit 1`,
+    [clientKey, new Date(now.getTime() - 30 * 60_000), stationCode.toUpperCase()],
+  );
+  return row?.code ?? null;
 }
 
 async function cancelOrder(q: Db, code: string, reason: string, now: Date) {
@@ -398,6 +458,61 @@ export async function handlePaymentWebhook(
   return { status: 200, body: { result: "noted", status: ev.status } };
 }
 
+// ---------------------------------------------------------------- rekonsiliasi
+const lastCheck = new Map<string, number>();
+const RECONCILE_EVERY_MS = 8_000;
+
+/**
+ * Kalau notifikasi (webhook) gateway hilang di jalan, order tidak boleh nyangkut "menunggu".
+ * Saat HP pelanggan atau TV menanyakan order yang masih menunggu, server menanyakan langsung
+ * status transaksi ke gateway (dibatasi tiap 8 detik per order) lalu memprosesnya lewat jalur yang sama.
+ */
+export async function reconcileOrder(
+  q: Db,
+  code: string,
+  now = new Date(),
+  providerOverride?: PaymentProvider,
+): Promise<"paid" | "closed" | "unchanged"> {
+  const o = await one<{ provider: string; status: string; created_at: Date }>(
+    q,
+    `select provider, status, created_at from orders where code = $1`,
+    [code],
+  );
+  if (!o || o.status !== "pending") return "unchanged";
+  let provider: PaymentProvider;
+  try {
+    provider = providerOverride ?? getPaymentProvider(o.provider);
+  } catch {
+    return "unchanged";
+  }
+  if (!provider.checkStatus || provider.name !== o.provider) return "unchanged";
+  if (now.getTime() - o.created_at.getTime() < 5_000) return "unchanged";
+  const last = lastCheck.get(code) ?? 0;
+  if (now.getTime() - last < RECONCILE_EVERY_MS) return "unchanged";
+  lastCheck.set(code, now.getTime());
+  if (lastCheck.size > 500) lastCheck.clear();
+  let st: Awaited<ReturnType<NonNullable<PaymentProvider["checkStatus"]>>>;
+  try {
+    st = await provider.checkStatus(code);
+  } catch {
+    return "unchanged"; // gateway tidak terjangkau: coba lagi nanti, jangan ubah apa pun
+  }
+  if (st.status === "paid") {
+    await markOrderPaid(q, { orderCode: code, providerRef: st.providerRef, grossAmount: st.grossAmount, actor: { type: "system", id: "reconcile" } }, now);
+    return "paid";
+  }
+  if (st.status === "expired" || st.status === "failed") {
+    await cancelOrder(q, code, `gateway_${st.status}`, now);
+    return "closed";
+  }
+  return "unchanged";
+}
+
+/** Untuk tes. */
+export function resetReconcileThrottle() {
+  lastCheck.clear();
+}
+
 // ---------------------------------------------------------------- tampilan publik
 export interface OrderView {
   code: string;
@@ -414,9 +529,18 @@ export interface OrderView {
   needsReview: boolean;
   station: { code: string; name: string };
   provider: string;
+  /** Jam server, supaya hitung mundur QRIS di HP tidak ikut jam HP yang salah. */
+  serverNow: string;
+  tv: TvLink;
 }
 
-export async function getOrderView(q: Db, code: string, now = new Date()): Promise<OrderView | null> {
+export async function getOrderView(
+  q: Db,
+  code: string,
+  now = new Date(),
+  opts: { reconcile?: boolean; provider?: PaymentProvider } = {},
+): Promise<OrderView | null> {
+  if (opts.reconcile) await reconcileOrder(q, code, now, opts.provider);
   await sweep(q, now);
   const o = await one<OrderRow & { station_code: string; station_name: string }>(
     q,
@@ -440,6 +564,8 @@ export async function getOrderView(q: Db, code: string, now = new Date()): Promi
     needsReview: o.needs_review,
     station: { code: o.station_code, name: o.station_name },
     provider: o.provider,
+    serverNow: now.toISOString(),
+    tv: await stationTvLink(q, o.station_id, now),
   };
 }
 
@@ -452,6 +578,7 @@ export interface SessionView {
   remainingSec: number;
   reminder: number | null;
   serverNow: string;
+  tv: TvLink;
 }
 
 export async function getSessionView(q: Db, id: string, now = new Date()): Promise<SessionView | null> {
@@ -474,6 +601,7 @@ export async function getSessionView(q: Db, id: string, now = new Date()): Promi
     remainingSec: rem,
     reminder: activeReminder(rem),
     serverNow: now.toISOString(),
+    tv: await stationTvLink(q, s.station_id, now),
   };
 }
 
@@ -486,6 +614,8 @@ export interface CashierOrderInput {
   customPrice?: number | null;
   phone?: string | null;
   note?: string | null;
+  /** Kunci acak per tekan tombol: kirim ulang saat WiFi kasir lemot tidak menambah waktu dua kali. */
+  clientKey?: string | null;
 }
 
 /** Kasir memulai / menambah waktu dengan bayar tunai. Selalu tercatat di audit log. */
@@ -495,7 +625,17 @@ export async function cashierSell(
   input: CashierOrderInput,
   now = new Date(),
 ): Promise<MarkPaidResult & { orderCode: string }> {
+  const clientKey = input.clientKey && /^[0-9a-f-]{36}$/i.test(input.clientKey) ? input.clientKey.toLowerCase() : null;
   const code = await q.tx(async (t) => {
+    if (clientKey) {
+      await t.query(`select pg_advisory_xact_lock(hashtext($1))`, [clientKey]);
+      const prev = await one<{ code: string }>(
+        t,
+        `select entity_id as code from audit_log where action = 'cashier_order' and data->>'clientKey' = $1 and created_at > $2 limit 1`,
+        [clientKey, new Date(now.getTime() - 30 * 60_000)],
+      );
+      if (prev) return prev.code;
+    }
     await sweep(t, now);
     const station = await one<StationRow>(t, `select * from stations where id = $1`, [input.stationId]);
     if (!station) throw new UserError("Unit tidak ditemukan", 404);
@@ -547,6 +687,7 @@ export async function cashierSell(
       price,
       custom: input.customMinutes != null,
       note: input.note ?? null,
+      ...(clientKey ? { clientKey } : {}),
     });
     return code;
   });

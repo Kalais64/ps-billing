@@ -6,7 +6,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Badge, Button, ErrorText, InfoRow, LargeTitle, Tile, TopBar, spring } from "@/components/ui";
-import { postJson } from "@/lib/http";
+import { NetworkError, newClientKey, postJson } from "@/lib/http";
+import { VersionTag } from "@/components/VersionTag";
 
 interface Pkg {
   id: string;
@@ -33,6 +34,8 @@ export default function StationClient(props: {
   const [pin, setPin] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Satu kunci per pilihan bayar. Kalau sinyal putus lalu tombol ditekan lagi, server memberi order yang sama (tidak dobel).
+  const [clientKey, setClientKey] = useState(() => newClientKey());
 
   const pkg = props.packages.find((p) => p.id === selected) ?? null;
   const q = useMemo(
@@ -52,7 +55,7 @@ export default function StationClient(props: {
     }
     const id = setTimeout(async () => {
       const u = new URLSearchParams({ phone, station: props.station.code, t: props.token ?? "" });
-      const r = await fetch(`/api/members/points?${u}`).then((r) => r.json()).catch(() => null);
+      const r = await fetch(`/api/members/points?${u}`, { signal: AbortSignal.timeout(8000) }).then((r) => r.json()).catch(() => null);
       setPoints(r?.valid ? r.points : null);
       setPinState(!r?.valid ? null : r.needsCashier ? "cashier" : r.hasPin ? "has" : "new");
       setUsePoints(false);
@@ -60,6 +63,8 @@ export default function StationClient(props: {
     }, 450);
     return () => clearTimeout(id);
   }, [phone, props.station.code, props.token]);
+
+  useEffect(() => setClientKey(newClientKey()), [selected, phone, usePoints, pin]);
 
   async function pay() {
     if (!pkg) return;
@@ -73,10 +78,15 @@ export default function StationClient(props: {
         phone: phone.trim() || null,
         redeemPoints: canRedeem && usePoints && points ? points : 0,
         pin: needPin ? pin : null,
+        clientKey,
       });
       router.push(`/o/${r.orderCode}`);
     } catch (e) {
-      setError((e as Error).message);
+      setError(
+        e instanceof NetworkError
+          ? `${e.message} Tekan Bayar lagi, pesananmu tidak akan dobel.`
+          : (e as Error).message,
+      );
       setLoading(false);
     }
   }
@@ -210,6 +220,7 @@ export default function StationClient(props: {
             <QrCode className="size-5" />
             Bayar pakai QRIS
           </Button>
+          <div className="mt-2 text-center"><VersionTag /></div>
         </div>
       </motion.div>
     </main>

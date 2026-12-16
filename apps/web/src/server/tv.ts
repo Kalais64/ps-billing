@@ -4,7 +4,7 @@ import { randomDigits, randomToken, sha256, verifySecret } from "./crypto";
 import { one, type Db } from "./db";
 import { env } from "./env";
 import { UserError } from "./errors";
-import { getActiveSession, listPackages, sweep } from "./billing";
+import { getActiveSession, listPackages, reconcileOrder, sweep } from "./billing";
 import { getCafe, getTvPinHash } from "./settings";
 
 /**
@@ -32,6 +32,13 @@ export async function registerTv(
   input: { deviceName?: string; appVersion?: string },
   now = new Date(),
 ): Promise<{ deviceId: string; deviceToken: string; pairingCode: string }> {
+  // Pendaftaran TV terbuka tanpa login (TV belum punya akun), jadi dibatasi supaya tabel tidak bisa dibanjiri.
+  const recent = await one<{ n: number }>(
+    q,
+    `select count(*)::int as n from tv_devices where created_at > $1`,
+    [new Date(now.getTime() - 60 * 60_000)],
+  );
+  if ((recent?.n ?? 0) >= 30) throw new UserError("Terlalu banyak pendaftaran TV. Coba lagi nanti.", 429);
   const token = randomToken();
   for (let attempt = 0; attempt < 5; attempt++) {
     const code = randomDigits(6);
@@ -94,6 +101,13 @@ export async function tvState(q: Db, device: TvDevice, now = new Date(), appVers
     }
     return { ...base, paired: false, pairingCode: code, locked: true };
   }
+  // Ada pembayaran menunggu untuk unit ini? Cek langsung ke gateway kalau webhook-nya telat/hilang,
+  // supaya TV tetap terbuka walau HP pelanggan sudah kehilangan sinyal setelah bayar.
+  const pendingOrders = await q.query<{ code: string }>(
+    `select code from orders where station_id = $1 and status = 'pending' and method = 'qris' order by created_at desc limit 3`,
+    [device.station_id],
+  );
+  for (const o of pendingOrders) await reconcileOrder(q, o.code, now);
   await sweep(q, now);
   const station = await one<{ code: string; name: string; active: boolean }>(
     q,

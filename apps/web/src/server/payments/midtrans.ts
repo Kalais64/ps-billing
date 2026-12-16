@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { env } from "../env";
-import type { PaymentProvider, PaymentStatus, WebhookResult } from "./types";
+import type { PaymentProvider, PaymentStatus, StatusResult, WebhookResult } from "./types";
 
 /**
  * Midtrans Core API, metode QRIS.
@@ -29,6 +29,23 @@ function mapStatus(transactionStatus: string | undefined, fraudStatus: string | 
   }
 }
 
+/** Batas waktu tiap panggilan ke Midtrans supaya server tidak ikut "menggantung" saat jaringan lambat. */
+const CHARGE_TIMEOUT_MS = 12_000;
+const STATUS_TIMEOUT_MS = 8_000;
+
+async function fetchStatus(orderCode: string): Promise<StatusResult> {
+  const res = await fetch(`${baseUrl()}/v2/${encodeURIComponent(orderCode)}/status`, {
+    headers: { Authorization: authHeader(), Accept: "application/json" },
+    signal: AbortSignal.timeout(STATUS_TIMEOUT_MS),
+  });
+  const s = (await res.json()) as Record<string, string>;
+  return {
+    status: mapStatus(s.transaction_status, s.fraud_status),
+    grossAmount: s.gross_amount ? Math.round(Number(s.gross_amount)) : null,
+    providerRef: s.transaction_id ?? null,
+  };
+}
+
 export const midtransProvider: PaymentProvider = {
   name: "midtrans",
   async createQrisCharge({ orderCode, amount, expiresAt }) {
@@ -43,12 +60,18 @@ export const midtransProvider: PaymentProvider = {
         qris: { acquirer: "gopay" },
         custom_expiry: { expiry_duration: minutes, unit: "minute" },
       }),
+      signal: AbortSignal.timeout(CHARGE_TIMEOUT_MS),
     });
     const body = (await res.json()) as { status_code?: string; transaction_id?: string; qr_string?: string; status_message?: string };
     if (!res.ok || !body.qr_string || !body.transaction_id) {
       throw new Error(`Midtrans charge gagal: ${body.status_code ?? res.status} ${body.status_message ?? ""}`);
     }
     return { providerRef: body.transaction_id, qrString: body.qr_string };
+  },
+
+  async checkStatus(orderCode) {
+    if (!env.midtransServerKey) throw new Error("MIDTRANS_SERVER_KEY belum diisi");
+    return fetchStatus(orderCode);
   },
 
   async parseWebhook(rawBody): Promise<WebhookResult> {
@@ -71,13 +94,11 @@ export const midtransProvider: PaymentProvider = {
     let grossAmount: number | null = null;
     let providerRef: string | null = null;
     if (sigOk && orderCode) {
-      const res = await fetch(`${baseUrl()}/v2/${encodeURIComponent(orderCode)}/status`, {
-        headers: { Authorization: authHeader(), Accept: "application/json" },
-      });
-      const s = (await res.json()) as Record<string, string>;
-      status = mapStatus(s.transaction_status, s.fraud_status);
-      grossAmount = s.gross_amount ? Math.round(Number(s.gross_amount)) : null;
-      providerRef = s.transaction_id ?? null;
+      try {
+        ({ status, grossAmount, providerRef } = await fetchStatus(orderCode));
+      } catch {
+        status = "unknown"; // Midtrans akan mengirim ulang notifikasi; HP/TV juga akan rekonsiliasi.
+      }
     }
     return {
       verified: sigOk && status !== "unknown",
