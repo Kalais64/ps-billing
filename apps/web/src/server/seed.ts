@@ -7,16 +7,17 @@ import { setSetting } from "./settings";
  * Di Supabase production, buat akun owner lewat scripts/create-owner.mjs dengan password sendiri.
  */
 export const DEV_ACCOUNTS = {
-  owner: { username: "owner", password: "owner12345", role: "owner" },
-  kasir: { username: "kasir", password: "kasir12345", role: "cashier" },
+  // ID tetap: di mode demo tiap server Vercel punya DB sendiri, jadi login dari satu server harus dikenali server lain.
+  owner: { id: "00000000-0000-4000-8000-000000000001", username: "owner", password: "owner12345", role: "owner" },
+  kasir: { id: "00000000-0000-4000-8000-000000000002", username: "kasir", password: "kasir12345", role: "cashier" },
   tvPin: "246810",
 } as const;
 
 export async function seedDevData(q: Db): Promise<void> {
   for (const a of [DEV_ACCOUNTS.owner, DEV_ACCOUNTS.kasir]) {
     await q.query(
-      `insert into staff (username, name, role, password_hash) values ($1,$2,$3,$4) on conflict (username) do nothing`,
-      [a.username, a.username === "owner" ? "Pemilik" : "Kasir", a.role, await hashSecret(a.password)],
+      `insert into staff (id, username, name, role, password_hash) values ($1,$2,$3,$4,$5) on conflict (username) do nothing`,
+      [a.id, a.username, a.username === "owner" ? "Pemilik" : "Kasir", a.role, await hashSecret(a.password)],
     );
   }
   await setSetting(q, "tv_admin_pin", { hash: await hashSecret(DEV_ACCOUNTS.tvPin) });

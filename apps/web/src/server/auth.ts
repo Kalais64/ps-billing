@@ -75,7 +75,18 @@ export async function currentStaff(): Promise<Staff | null> {
       `select id, username, name, role, active from staff where id = $1`,
       [payload.sub],
     );
-    if (!row || !row.active) return null;
+    if (!row) {
+      // Mode demo: tiap server Vercel punya DB sendiri, jadi staf yang dibuat di server lain
+      // belum tentu ada di sini. Token tetap ditandatangani rahasia kita, jadi isinya bisa dipercaya.
+      if (env.demoMode && typeof payload.sub === "string" && typeof payload.username === "string") {
+        const role = payload.role as Role;
+        if (role === "owner" || role === "admin" || role === "cashier") {
+          return { id: payload.sub, username: payload.username, name: String(payload.name ?? payload.username), role };
+        }
+      }
+      return null;
+    }
+    if (!row.active) return null;
     return { id: row.id, username: row.username, name: row.name, role: row.role };
   } catch {
     return null;
