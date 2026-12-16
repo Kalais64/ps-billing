@@ -40,12 +40,14 @@ Centang `[x]` = sudah jadi & ada tesnya. Update file ini di setiap commit yang m
 | 15 | Pengaturan | `/admin/pengaturan` | PIN TV, aturan poin, email owner, pilihan tampilan A/B/C | [x] |
 
 ## Rilis (30–31 Des)
-- [ ] Push ke GitHub (repo privat) — menunggu akun tersambung
-- [ ] Supabase project + migrasi — menunggu persetujuan (bisa berbiaya)
-- [ ] Deploy Vercel + Midtrans sandbox key
-- [ ] Uji di TV TCL klien
+- [x] Push ke GitHub `Kalais64/ps-billing` (privat), Vercel deploy otomatis dari `main`
+- [x] Supabase Free + migrasi 0001–0002 + seed (dipasang 16 Des); akun demo owner/kasir dibuat otomatis saat `DEMO_MODE=1`
+- [x] Deploy Vercel Hobby: https://ps-billing-inky.vercel.app (pembayaran & email mode simulasi, gratis)
+- [ ] Uji live ujung ke ujung: `BASE=https://ps-billing-inky.vercel.app node apps/web/scripts/smoke.mjs` (sekali jalan; menulis data uji ke database demo)
+- [ ] Midtrans sandbox: butuh Server Key sandbox dari akun Midtrans milik Kalas (gratis)
+- [ ] Build APK di Android Studio + uji di TV TCL klien
 
 ## Cara cek cepat
-- `pnpm --filter web test` : 38 tes (billing, TV, PIN poin, staf, unit, rekap kas, stok, laporan, halaman admin); `cd apps/tv/verify && gradle :core:test :appcheck:compileKotlin` 18 tes TV + cek kompilasi; `pnpm --filter @ps/shared test` 14 tes
+- `pnpm --filter web test` : 40 tes (billing, TV, PIN poin, staf, unit, rekap kas, stok, laporan, halaman admin); `cd apps/tv/verify && gradle :core:test :appcheck:compileKotlin` 18 tes TV + cek kompilasi; `pnpm --filter @ps/shared test` 14 tes
 - `pnpm --filter web build && next start`, lalu `BASE=http://localhost:3000 node apps/web/scripts/smoke.mjs` : 41 cek jalan ujung ke ujung lewat HTTP (scan QR, bayar, TV terbuka, tambah waktu, poin + PIN, semua halaman admin, PDF, tema)
 - Pratinjau tema: `/tema?pilih=b` atau `/tema?pilih=c` (hanya di perangkat itu), `/tema?pilih=x` untuk kembali

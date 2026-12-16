@@ -22,3 +22,19 @@ export async function seedDevData(q: Db): Promise<void> {
   }
   await setSetting(q, "tv_admin_pin", { hash: await hashSecret(DEV_ACCOUNTS.tvPin) });
 }
+
+/**
+ * Mode demo dengan database sungguhan (Supabase): pastikan akun demo + PIN TV demo ada.
+ * Tidak menimpa apa pun yang sudah ada (password / PIN yang sudah diganti tetap).
+ */
+export async function ensureDemoAccounts(q: Db): Promise<void> {
+  for (const a of [DEV_ACCOUNTS.owner, DEV_ACCOUNTS.kasir]) {
+    await q.query(
+      `insert into staff (id, username, name, role, password_hash) values ($1,$2,$3,$4,$5) on conflict do nothing`,
+      [a.id, a.username, a.username === "owner" ? "Pemilik" : "Kasir", a.role, await hashSecret(a.password)],
+    );
+  }
+  await q.query(`insert into settings (key, value, updated_at) values ('tv_admin_pin', $1, now()) on conflict (key) do nothing`, [
+    JSON.stringify({ hash: await hashSecret(DEV_ACCOUNTS.tvPin) }),
+  ]);
+}

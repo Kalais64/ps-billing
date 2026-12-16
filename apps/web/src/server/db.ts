@@ -122,7 +122,15 @@ export function getDb(): Promise<Db> {
 }
 
 async function initDb(): Promise<Db> {
-  if (env.databaseUrl) return createPgDb(env.databaseUrl);
+  if (env.databaseUrl) {
+    const db = await createPgDb(env.databaseUrl);
+    if (env.demoMode) {
+      // Demo sidang di Supabase: akun owner/kasir demo dibuat otomatis kalau belum ada.
+      const { ensureDemoAccounts } = await import("./seed");
+      await ensureDemoAccounts(db).catch((e) => console.error("akun demo gagal dibuat", e));
+    }
+    return db;
+  }
   if (env.isProd && !env.demoMode) throw new Error("DATABASE_URL wajib diisi di production (pakai connection pooler Supabase, port 6543)");
   // Dev / demo: PGlite tersimpan di folder lokal, otomatis migrasi + seed.
   const dir = env.pgliteDir === ":memory:" ? undefined : env.pgliteDir;
